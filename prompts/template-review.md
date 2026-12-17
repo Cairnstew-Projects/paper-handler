@@ -14,9 +14,10 @@ Scope: {{default "all built-in templates" .scope}}.
 - Typst/LaTeX defaults that silently produce wrong output: section numbering
   (for example `1.1.a`), date formatting, missing required fields, font or
   page-size assumptions, and broken bibliography includes.
-- Placeholder substitution and YAML/front-matter safety: `{{name}}`, `{{title}}`,
-  `{{date}}`, `{{engine}}`, and `{{format}}` in `.qmd`/`.yml`/`.bib` files;
-  fields that are missing, duplicated, or inconsistent across templates.
+- Placeholder substitution and YAML/front-matter safety:
+  `{{"{{name}}"}}`, `{{"{{title}}"}}`, `{{"{{date}}"}}`, `{{"{{engine}}"}}`, and
+  `{{"{{format}}"}}` in `.qmd`/`.yml`/`.bib` files; fields that are missing,
+  duplicated, or inconsistent across templates.
 - Quarto rendering risks: relative paths, includes, bibliography lists,
   escaping of special characters in titles/URLs, and differences between
   Typst and PDF outputs.
