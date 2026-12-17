@@ -1,0 +1,169 @@
+# Scheduled read-only documentation and template audit.
+#
+# Audits README, AGENTS.md, flake/checks, templates, and the example corpus for
+# drift and stale guidance. Findings are recorded as a single tracking issue
+# (label `paper-audit`); the run never edits files.
+name: Paper audit
+
+on:
+  schedule:
+    - cron: "41 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Focus area (blank = whole repository)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: audit docs and templates
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore usage ledger
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .opencode-ci/ledger.jsonl
+          key: opencode-ledger-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            opencode-ledger-${{ github.ref_name }}-
+            opencode-ledger-
+
+      - name: Check usage budget
+        id: gate
+        uses: Cairnstew-Projects/opencode-ci@main
+        with:
+          command: gate
+          oidc: true
+          oidc-client-id: sk_41f35b5d-2e11-4e68-a793-24699072823d
+          opencode-api-key: ${{ secrets.OPENCODE_API_KEY }}
+          exit-on: never
+
+      - name: Prepare snapshot
+        id: prep
+        if: steps.gate.outputs.should_run == 'true'
+        run: |
+          set -euo pipefail
+          snapshot="$RUNNER_TEMP/paper-audit-snapshot.md"
+          {
+            echo "# paper-handler repository snapshot"
+            for f in README.md AGENTS.md pyproject.toml flake.nix nix/checks.nix justfile papers/README.md papers/example/index.qmd; do
+              echo
+              echo "## $f"
+              echo
+              cat "$f"
+              echo
+            done
+            while IFS= read -r f; do
+              echo
+              echo "## $f"
+              echo
+              cat "$f"
+              echo
+            done < <(find src/paper_handler/templates -type f | sort)
+          } > "$snapshot"
+          echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
+          echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Audit docs and templates
+        id: audit
+        if: steps.gate.outputs.should_run == 'true'
+        uses: Cairnstew-Projects/opencode-ci@main
+        with:
+          command: run
+          prompt-template: paper-audit
+          vars: |
+            scope=${{ inputs.scope }}
+            today=${{ steps.prep.outputs.today }}
+          context: ${{ steps.prep.outputs.snapshot }}
+          agent: plan
+          artifacts-dir: .opencode-ci/audit
+          timeout: 30m
+          oidc: true
+          oidc-client-id: sk_41f35b5d-2e11-4e68-a793-24699072823d
+          opencode-api-key: ${{ secrets.OPENCODE_API_KEY }}
+          upload-artifacts: false
+
+      - name: Publish findings
+        if: steps.audit.outputs.response_file != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESPONSE: ${{ steps.audit.outputs.response_file }}
+        run: |
+          set -euo pipefail
+          findings=unknown
+          if line="$(grep -m1 -E '^FINDINGS:' "$RESPONSE")"; then
+            findings="$(printf '%s' "$line" \
+              | sed -E 's/^FINDINGS:[[:space:]]*//' \
+              | tr -d '`*_' | tr -d '\r' \
+              | tr '[:upper:]' '[:lower:]' \
+              | awk '{print $1}')"
+          fi
+          {
+            echo "## Paper audit"
+            echo
+            cat "$RESPONSE"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$findings" = "none" ]; then
+            echo "::notice::Paper audit found no issues."
+            exit 0
+          fi
+          gh label create paper-audit --color 0e8a16 \
+            --description "Scheduled paper-handler docs/template audit findings" 2>/dev/null || true
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --label paper-audit --limit 1 --json number --jq '.[0].number // empty')"
+          body="$RUNNER_TEMP/audit-body.md"
+          {
+            echo "<!-- opencode-ci:paper-audit -->"
+            echo
+            cat "$RESPONSE"
+            echo
+            echo "---"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$body"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "Paper audit findings" \
+              --label paper-audit --body-file "$body"
+          fi
+
+      - name: Save usage ledger
+        if: always() && hashFiles('.opencode-ci/ledger.jsonl') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .opencode-ci/ledger.jsonl
+          key: opencode-ledger-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: opencode-paper-audit-${{ github.run_id }}
+          path: .opencode-ci
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Skipped (budget)
+        if: steps.gate.outputs.should_run != 'true'
+        run: |
+          echo "::warning title=Paper audit skipped::${{ steps.gate.outputs.reason }}"
