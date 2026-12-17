@@ -35,6 +35,9 @@ papers/**/index.pdf
 papers/**/main.pdf
 papers/*.pdf
 
+# opencode-ci artifacts and usage ledger
+.opencode-ci/
+
 # Editor / OS
 .idea/
 .vscode/
