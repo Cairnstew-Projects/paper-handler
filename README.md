@@ -40,7 +40,7 @@ guesswork:
 
 ```nix
 {
-  inputs.paper-handler.url = "github:Cairnstew/paper-handler";
+  inputs.paper-handler.url = "github:Cairnstew-Projects/paper-handler";
 
   # ...
   imports = [ inputs.paper-handler.nixosModules.default ];
@@ -92,8 +92,8 @@ module owns that entry.
 ### Bare / non-Nix
 
 ```console
-$ nix run github:Cairnstew/paper-handler -- doctor
-$ nix profile install github:Cairnstew/paper-handler
+$ nix run github:Cairnstew-Projects/paper-handler -- doctor
+$ nix profile install github:Cairnstew-Projects/paper-handler
 ```
 
 Or, with any Python ≥ 3.11 and a Quarto on PATH:
@@ -289,7 +289,7 @@ Resources live in `mcp/resources.py`, prompts in `mcp/prompts.py`.
 
 ## Using with researcher-python
 
-[`researcher-python`](https://github.com/Cairnstew/researcher-python) owns the
+[`researcher-python`](https://github.com/Cairnstew-Projects/researcher-python) owns the
 evidence half: search across arXiv/OpenAlex/Semantic Scholar/Crossref/PubMed,
 screen with `core|general|excluded`, snowball citations, and render matrices and
 PRISMA counts. `paper-handler` owns the manuscript half.
