@@ -1,13 +1,8 @@
-# opencode-ci defaults caller for paper-handler.
+# Event and explicit-dispatch caller for paper-handler.
 #
-# One reusable workflow call supplies issue triage/fix, PR review/fix,
-# harden/verify, docs drift, the CI failure sweep, and the upstream watcher.
-# Schedule slots are spread from the other Cairnstew repositories (see
-# opencode-ci docs/defaults.md): daily 00:07 UTC, sparse watcher 00:13 UTC,
-# docs day Sunday, harden anchor 2026-12-16.
-#
-# The feature/implement scheduled action is enabled with the local
-# `prompts/feature.md` template; generated changes arrive as reviewable PRs.
+# This caller supplies issue triage/fix, PR review/fix, push gate, and
+# explicit workflow_dispatch tasks. Productive scheduled work lives in the
+# separate explicit opencode-scheduled.yml file; this caller has no crons.
 name: opencode ci
 
 on:
@@ -17,11 +12,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [master]
-  release:
-    types: [published]
-  schedule:
-    - cron: "7 0 * * *"
-    - cron: "13 0 * * *"
   workflow_dispatch:
     inputs:
       task:
@@ -39,10 +29,6 @@ on:
             failures,
             ci-review,
             fix-ci,
-            upstream-watch,
-            upstream-notify,
-            upstream-backfill,
-            upstream-broadcast,
             gate,
           ]
         default: gate
@@ -75,10 +61,6 @@ on:
         description: "Upstream outcome (issue-fix)"
         type: string
         default: ""
-      upstream-tag:
-        description: "Tag for upstream-broadcast"
-        type: string
-        default: ""
 
 permissions:
   contents: write
@@ -96,10 +78,7 @@ jobs:
     uses: Cairnstew-Projects/opencode-ci/.github/workflows/opencode-defaults.yml@main
     secrets: inherit
     with:
-      daily-cron: "7 0 * * *"
-      watch-cron: "13 0 * * *"
       enable-implement: true
-      enable-sweep: false
       enable-gate-on-push: true
       implement-template: "feature"
       oidc-client-id: "sk_41f35b5d-2e11-4e68-a793-24699072823d"
@@ -141,4 +120,3 @@ jobs:
       pr-base: ${{ inputs.pr-base }}
       run-id: ${{ inputs.run-id }}
       upstream: ${{ inputs.upstream }}
-      upstream-tag: ${{ inputs.upstream-tag }}
