@@ -543,3 +543,23 @@ def test_paper_export_and_paper_list_staleness(corpus: Path, make_paper) -> None
     checked = payload(call("paper_export", {"name": "alpha", "check": True}))
     assert checked["ok"] is False
     assert checked["state"] == "stale"
+
+
+def test_paper_open_corpus_keeps_config_for_export(corpus: Path, make_paper) -> None:
+    make_paper("alpha", title="Alpha")
+    config_path = corpus / "paper-handler.toml"
+    config_path.write_text(
+        config_path.read_text(encoding="utf-8") + 'export_md = "exports/{name}.md"\n',
+        encoding="utf-8",
+    )
+
+    opened = payload(call("paper_open_corpus", {"path": str(config_path)}))
+    assert opened["ok"] is True
+
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["export"] == "missing"
+    assert listed["export_path"] == "exports/alpha.md"
+
+    exported = payload(call("paper_export", {"name": "alpha", "format": "md"}))
+    assert exported["ok"] is True
+    assert (corpus / "exports" / "alpha.md").is_file()

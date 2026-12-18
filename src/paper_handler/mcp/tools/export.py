@@ -45,7 +45,12 @@ def paper_export(args: dict[str, Any]) -> dict[str, Any]:
         target = export_mod.export_target(current.config, item)
     if target is None:
         raise ToolError("out is required (or set export_md in paper-handler.toml)")
-    source = export_mod.source_label(item, current.root)
+    root = (
+        current.config.source.parent
+        if current.config.source is not None
+        else current.root
+    )
+    source = export_mod.source_label(item, root)
     if bool_arg(args, "check"):
         state = export_mod.export_state(item, target, source=source)
         return {

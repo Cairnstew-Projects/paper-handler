@@ -50,8 +50,13 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
         }
         export_to = export_mod.export_target(current.config, item)
         if export_to is not None:
+            root = (
+                current.config.source.parent
+                if current.config.source is not None
+                else current.root
+            )
             entry["export"] = export_mod.export_state(
-                item, export_to, source=export_mod.source_label(item, current.root)
+                item, export_to, source=export_mod.source_label(item, root)
             )
             entry["export_path"] = rel(export_to, current)
         entries.append(entry)

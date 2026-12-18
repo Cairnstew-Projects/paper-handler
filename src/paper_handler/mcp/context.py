@@ -31,7 +31,8 @@ class Session:
 
 def session() -> Session:
     if _SESSION_CORPUS is not None:
-        return Session(config=Config(papers_dir=_SESSION_CORPUS), corpus=_SESSION_CORPUS)
+        config = _SESSION_CONFIG or Config(papers_dir=_SESSION_CORPUS)
+        return Session(config=config, corpus=_SESSION_CORPUS)
     config = load_config()
     return Session(config=config, corpus=resolve_papers_dir(config))
 
@@ -40,11 +41,12 @@ def session() -> Session:
 #: Without it a global MCP registration only works when launched from a corpus
 #: root, which is not true for an editor or a vault.
 _SESSION_CORPUS: Path | None = None
+_SESSION_CONFIG: Config | None = None
 
 
 def open_corpus(path: str | Path) -> Session:
     """Pin the session corpus, resolving a corpus root, papers dir or config file."""
-    global _SESSION_CORPUS
+    global _SESSION_CORPUS, _SESSION_CONFIG
     target = Path(path).expanduser().resolve()
     if target.is_file() and target.name == config_mod.PROJECT_FILE:
         target = target.parent
@@ -61,12 +63,14 @@ def open_corpus(path: str | Path) -> Session:
         corpus = target
         config = Config(papers_dir=corpus)
     _SESSION_CORPUS = corpus
+    _SESSION_CONFIG = config
     return Session(config=config, corpus=corpus)
 
 
 def close_corpus() -> None:
-    global _SESSION_CORPUS
+    global _SESSION_CORPUS, _SESSION_CONFIG
     _SESSION_CORPUS = None
+    _SESSION_CONFIG = None
 
 
 def corpus_pinned() -> bool:
