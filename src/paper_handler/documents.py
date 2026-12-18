@@ -266,6 +266,8 @@ def insert_section(
     """
     if after is not None and before is not None:
         raise DocumentError("pass either after or before, not both")
+    if not 1 <= level <= 6:
+        raise DocumentError("level must be between 1 and 6")
     if any(_norm(s.heading) == _norm(heading) for s in parse_sections(text)):
         raise DocumentError(f"section {heading!r} already exists")
 

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from paper_handler import project
+from paper_handler import bib, project
 from paper_handler.config import Config, load_config, resolve_papers_dir
 from paper_handler.project import Paper
 
@@ -132,11 +132,7 @@ def bib_path(paper_: Paper) -> Path | None:
 
 def bib_paths(paper_: Paper) -> list[Path]:
     """Every bibliography a paper may cite: manual first, generated second."""
-    candidates = (
-        paper_.dir / "references.bib",
-        paper_.dir / "research" / "references.bib",
-    )
-    return [path for path in candidates if path.is_file()]
+    return bib.paper_paths(paper_.dir)
 
 
 def compact(data: Any) -> str:
@@ -190,4 +186,13 @@ def int_arg(
         return None
     if isinstance(value, bool) or not isinstance(value, int):
         raise ToolError(f"{key} must be an integer")
+    return value
+
+
+def positive_int_arg(
+    args: Mapping[str, Any], key: str, default: int | None = None
+) -> int:
+    value = int_arg(args, key, default)
+    if value is None or value < 1:
+        raise ToolError(f"{key} must be a positive integer")
     return value
