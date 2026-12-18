@@ -15,6 +15,7 @@ from paper_handler.mcp.context import (
     compact,
     int_arg,
     paper_or_single,
+    positive_int_arg,
     rel,
     session,
     str_arg,
@@ -84,15 +85,18 @@ def paper_research_import(args: dict[str, Any]) -> dict[str, Any]:
 def paper_research_context(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
-    handoff = research_mod.load_paper_handoff(item.dir)
+    try:
+        handoff = research_mod.load_paper_handoff(item.dir)
+    except research_mod.ResearchError as exc:
+        raise ToolError(str(exc)) from exc
     if handoff is None:
         raise ToolError(f"{item.name}: no research/handoff.json attached")
     data = research_mod.brief(
         handoff,
-        max_papers=int_arg(args, "max_papers", 10) or 10,
-        max_keys=int_arg(args, "max_keys", 60) or 60,
+        max_papers=positive_int_arg(args, "max_papers", 10),
+        max_keys=positive_int_arg(args, "max_keys", 60),
     )
-    budget = int_arg(args, "budget", 1200) or 1200
+    budget = positive_int_arg(args, "budget", 1200)
     truncated = False
     if len(compact(data)) > budget * 4:
         data["papers"] = data["papers"][:5]
@@ -140,7 +144,10 @@ def paper_research_sync(args: dict[str, Any]) -> dict[str, Any]:
 def paper_cite_key(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
-    handoff = research_mod.load_paper_handoff(item.dir)
+    try:
+        handoff = research_mod.load_paper_handoff(item.dir)
+    except research_mod.ResearchError as exc:
+        raise ToolError(str(exc)) from exc
     if handoff is None:
         raise ToolError(f"{item.name}: no research/handoff.json attached")
     identifier = str_arg(args, "identifier", required=True)

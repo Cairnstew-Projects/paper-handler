@@ -48,6 +48,16 @@ def keys(path: Path) -> list[str]:
     return _ENTRY.findall(Path(path).read_text(encoding="utf-8"))
 
 
+def paper_paths(paper_dir: Path) -> list[Path]:
+    """Existing bibliography files attached to a paper, manual first."""
+    paper_dir = Path(paper_dir)
+    candidates = (
+        paper_dir / "references.bib",
+        paper_dir / "research" / "references.bib",
+    )
+    return [path for path in candidates if path.is_file()]
+
+
 def check(path: Path) -> list[str]:
     """Return a list of problems; an empty list means the file looks usable."""
     path = Path(path)

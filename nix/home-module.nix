@@ -40,20 +40,9 @@ let
       ;
   };
 
-  # Same hand-rolled flat TOML encoder as the NixOS module — kept in sync by
-  # eye; see nix/module.nix for why it is not `pkgs.formats`.
-  tomlEscape = s: builtins.replaceStrings [ "\\" ''"'' "\n" "\t" ] [ "\\\\" ''\"'' "\\n" "\\t" ] (toString s);
-
-  tomlValue =
-    v:
-    if builtins.isBool v then
-      (if v then "true" else "false")
-    else if builtins.isInt v || builtins.isFloat v then
-      toString v
-    else if builtins.isList v then
-      "[${builtins.concatStringsSep ", " (map (e: ''"${tomlEscape e}"'') v)}]"
-    else
-      ''"${tomlEscape v}"'';
+  # Shared flat TOML encoder; see nix/toml-config.nix for why it is not
+  # `pkgs.formats`.
+  tomlConfig = import ./toml-config.nix { inherit lib; };
 
   configAttrs =
     cfg.extraConfig
@@ -63,11 +52,7 @@ let
     // lib.optionalAttrs (cfg.papersDir != null) { papers_dir = cfg.papersDir; }
     // lib.optionalAttrs (cfg.templatesDir != null) { templates_dir = cfg.templatesDir; };
 
-  configText =
-    let
-      names = lib.attrNames configAttrs;
-    in
-    lib.concatMapStrings (name: "${name} = ${tomlValue configAttrs.${name}}\n") names;
+  configText = tomlConfig.render configAttrs;
 
   package =
     if cfg.package != null then

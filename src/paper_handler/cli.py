@@ -351,14 +351,7 @@ def outline(target: Path | None, as_json: bool) -> None:
 def lint(target: Path | None, as_json: bool, max_issues: int) -> None:
     """Check a paper's structure, prose and citations."""
     entry = _current_entry(target)
-    bib_files = [
-        path
-        for path in (
-            entry.parent / "references.bib",
-            entry.parent / "research" / "references.bib",
-        )
-        if path.is_file()
-    ]
+    bib_files = bib_mod.paper_paths(entry.parent)
     report = documents.lint(entry.read_text(encoding="utf-8"), bib_files)
     issues = report["issues"]
     report["issues"] = issues[:max_issues]
@@ -626,7 +619,12 @@ def templates_add(spec: str) -> None:
     except ToolchainError as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(f"running: quarto use template {spec}")
-    status = subprocess.run([quarto, "use", "template", spec], check=False).returncode
+    try:
+        status = subprocess.run(
+            [quarto, "use", "template", spec], check=False, timeout=300
+        ).returncode
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise click.ClickException(f"quarto use template failed: {exc}") from exc
     if status != 0:
         raise click.ClickException(f"quarto use template failed with exit status {status}")
     click.echo("installed — add `format:` for it to the new paper's front matter")
@@ -661,14 +659,7 @@ def bib_check(file: Path | None) -> None:
         targets = [file]
     else:
         entry = _current_entry(None)
-        targets = [
-            path
-            for path in (
-                entry.parent / "references.bib",
-                entry.parent / "research" / "references.bib",
-            )
-            if path.is_file()
-        ] or [entry.parent / "references.bib"]
+        targets = bib_mod.paper_paths(entry.parent) or [entry.parent / "references.bib"]
 
     failed = False
     for target in targets:

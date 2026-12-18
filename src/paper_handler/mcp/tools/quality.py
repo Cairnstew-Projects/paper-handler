@@ -10,8 +10,8 @@ from paper_handler import documents
 from paper_handler.mcp.context import (
     ToolError,
     bib_paths,
-    int_arg,
     paper_or_single,
+    positive_int_arg,
     rel,
     session,
     str_arg,
@@ -35,8 +35,11 @@ from paper_handler.mcp.registry import schema, tool
 def paper_lint(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
-    report = documents.lint(text_of(item), bib_paths(item))
-    limit = int_arg(args, "max_issues", 15) or 15
+    try:
+        report = documents.lint(text_of(item), bib_paths(item))
+    except documents.DocumentError as exc:
+        raise ToolError(str(exc)) from exc
+    limit = positive_int_arg(args, "max_issues", 15)
     issues = report["issues"]
     report["issues"] = issues[:limit]
     report["omitted"] = max(0, len(issues) - limit)

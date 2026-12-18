@@ -71,6 +71,14 @@ def _body_offset(text: str) -> int:
     return len(block)
 
 
+def _frontmatter(text: str) -> dict[str, Any]:
+    """Parse front matter, mapping malformed YAML to DocumentError."""
+    try:
+        return frontmatter.parse(text)
+    except frontmatter.FrontMatterError as exc:
+        raise DocumentError(str(exc)) from exc
+
+
 def parse_sections(text: str) -> list[Section]:
     """Every ATX heading outside front matter and fenced code, in document order."""
     offset = _body_offset(text)
@@ -166,7 +174,7 @@ def word_components(text: str) -> dict[str, int | None]:
         end = appendix_at if appendix_at is not None and appendix_at > references_at else len(text)
         references = _prose_words(text[references_at:end])
     appendix = _prose_words(text[appendix_at:]) if appendix_at is not None else 0
-    meta = frontmatter.parse(text) if body_start else {}
+    meta = _frontmatter(text) if body_start else {}
     abstract = meta.get("abstract")
     return {
         "body": _prose_words(text[body_start:body_end]),
@@ -196,7 +204,7 @@ def body_of(text: str, section: Section) -> str:
 def outline(text: str) -> dict[str, Any]:
     """A compact, machine-readable outline of *text*."""
     sections = parse_sections(text)
-    meta = frontmatter.parse(text) if _body_offset(text) else {}
+    meta = _frontmatter(text) if _body_offset(text) else {}
     items = [
         {
             "heading": section.heading,
@@ -266,6 +274,8 @@ def insert_section(
     """
     if after is not None and before is not None:
         raise DocumentError("pass either after or before, not both")
+    if not 1 <= level <= 6:
+        raise DocumentError("level must be between 1 and 6")
     if any(_norm(s.heading) == _norm(heading) for s in parse_sections(text)):
         raise DocumentError(f"section {heading!r} already exists")
 
@@ -320,7 +330,7 @@ def edit_file(
                 text,
                 heading,
                 content,
-                level=level or 2,
+                level=level if level is not None else 2,
                 after=after,
                 before=before,
             )
@@ -332,7 +342,7 @@ def edit_file(
             text,
             heading,
             content,
-            level=level or 2,
+            level=level if level is not None else 2,
             after=after,
             before=before,
         )
@@ -441,7 +451,7 @@ def lint(
     """
     issues: list[dict[str, Any]] = []
     sections = parse_sections(text)
-    meta = frontmatter.parse(text) if _body_offset(text) else {}
+    meta = _frontmatter(text) if _body_offset(text) else {}
     body_start = _body_offset(text)
 
     if bib_paths is None:

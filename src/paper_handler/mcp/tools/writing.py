@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from paper_handler import bib as bib_mod
-from paper_handler import documents
+from paper_handler import documents, frontmatter
 from paper_handler import research as research_mod
 from paper_handler.mcp.context import (
     ToolError,
@@ -19,6 +19,7 @@ from paper_handler.mcp.context import (
     compact,
     int_arg,
     paper_or_single,
+    positive_int_arg,
     session,
     str_arg,
     text_of,
@@ -61,9 +62,12 @@ def paper_context(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
     text = text_of(item)
-    pack = documents.outline(text)
-    handoff = research_mod.load_paper_handoff(item.dir)
-    report = documents.lint(text, bib_paths(item))
+    try:
+        pack = documents.outline(text)
+        handoff = research_mod.load_paper_handoff(item.dir)
+        report = documents.lint(text, bib_paths(item))
+    except (documents.DocumentError, research_mod.ResearchError) as exc:
+        raise ToolError(str(exc)) from exc
     data: dict[str, Any] = {
         "paper": item.name,
         "title": pack["title"],
@@ -93,7 +97,7 @@ def paper_context(args: dict[str, Any]) -> dict[str, Any]:
             "note": "call paper_research_context for citation keys and core papers",
         }
 
-    budget = int_arg(args, "budget", 1200) or 1200
+    budget = positive_int_arg(args, "budget", 1200)
     truncated = False
     if len(compact(data)) > budget * 4:
         data.pop("readability", None)
@@ -117,7 +121,10 @@ def paper_context(args: dict[str, Any]) -> dict[str, Any]:
 def paper_outline(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
-    pack = documents.outline(text_of(item))
+    try:
+        pack = documents.outline(text_of(item))
+    except documents.DocumentError as exc:
+        raise ToolError(str(exc)) from exc
     return {"paper": item.name, **pack}
 
 
@@ -213,7 +220,10 @@ def paper_write_section(args: dict[str, Any]) -> dict[str, Any]:
         raise ToolError(str(exc)) from exc
 
     text = text_of(item)
-    report = documents.lint(text, bib_paths(item))
+    try:
+        report = documents.lint(text, bib_paths(item))
+    except documents.DocumentError as exc:
+        raise ToolError(str(exc)) from exc
     nearby = [
         issue
         for issue in report["issues"]
@@ -242,8 +252,16 @@ def paper_write_abstract(args: dict[str, Any]) -> dict[str, Any]:
     abstract = str_arg(args, "text", required=True)
     if not abstract.strip():
         raise ToolError("text is empty")
-    receipt = documents.set_abstract(item.entry, abstract)
-    report = documents.lint(text_of(item), bib_paths(item))
+    try:
+        receipt = documents.set_abstract(item.entry, abstract)
+        report = documents.lint(text_of(item), bib_paths(item))
+    except (
+        frontmatter.FrontMatterError,
+        documents.DocumentError,
+        OSError,
+        UnicodeDecodeError,
+    ) as exc:
+        raise ToolError(str(exc)) from exc
     return {
         "ok": report["ok"],
         "paper": item.name,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from paper_handler import documents, project, toolchain
+from paper_handler import documents, frontmatter, project, toolchain
 from paper_handler.mcp.context import (
     ToolError,
     bool_arg,
@@ -191,11 +191,12 @@ def paper_close_corpus(_args: dict[str, Any]) -> dict[str, Any]:
     schema({"name": {"type": "string"}, "key": {"type": "string"}}),
 )
 def paper_meta_get(args: dict[str, Any]) -> dict[str, Any]:
-    from paper_handler import frontmatter
-
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
-    meta = frontmatter.read(item.entry)
+    try:
+        meta = frontmatter.read(item.entry)
+    except (frontmatter.FrontMatterError, OSError, UnicodeDecodeError) as exc:
+        raise ToolError(str(exc)) from exc
     key = str_arg(args, "key")
     if key:
         if key not in meta:
@@ -220,8 +221,6 @@ def paper_meta_get(args: dict[str, Any]) -> dict[str, Any]:
 def paper_meta_set(args: dict[str, Any]) -> dict[str, Any]:
     import yaml
 
-    from paper_handler import frontmatter
-
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
     key = str_arg(args, "key", required=True)
@@ -230,9 +229,12 @@ def paper_meta_set(args: dict[str, Any]) -> dict[str, Any]:
         parsed: Any = yaml.safe_load(value)
     except yaml.YAMLError:
         parsed = value
-    meta = frontmatter.read(item.entry)
-    meta[key] = parsed
-    frontmatter.write(item.entry, meta)
+    try:
+        meta = frontmatter.read(item.entry)
+        meta[key] = parsed
+        frontmatter.write(item.entry, meta)
+    except (frontmatter.FrontMatterError, OSError, UnicodeDecodeError) as exc:
+        raise ToolError(str(exc)) from exc
     return {"ok": True, "paper": item.name, "key": key, "value": parsed}
 
 
