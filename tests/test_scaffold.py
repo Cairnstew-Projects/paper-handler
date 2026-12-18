@@ -170,3 +170,37 @@ def test_scaffold_skips_build_artifacts(corpus: Path) -> None:
     result = scaffold("clean", config, template="noisy", today="2026-01-01")
 
     assert {p.name for p in result.paper.dir.iterdir()} == {"index.qmd", "references.bib"}
+
+
+def test_coursework_report_template_wires_cover_and_word_limit(
+    corpus: Path, isolated_config: Path
+) -> None:
+    from paper_handler import frontmatter
+
+    result = scaffold(
+        "cw1",
+        Config(engine="typst", papers_dir=corpus / "papers"),
+        template="coursework-report",
+        title="Data Ethics Report",
+        author="Ada Lovelace",
+        student_id="S123456",
+        module="Data Ethics",
+        coursework="CW1",
+        word_limit=2000,
+        today="2026-10-22",
+    )
+    meta = frontmatter.read(result.paper.entry)
+    assert meta["author"] == "Ada Lovelace"
+    assert meta["student-id"] == "S123456"
+    assert meta["module"] == "Data Ethics"
+    assert meta["coursework"] == "CW1"
+    assert meta["word-limit"] == 2000
+    assert meta["word-limit-tolerance"] == 0.1
+    assert meta["section-numbering"] == "1.1.1"
+    assert meta["date-format"] == "long"
+    assert meta["references-on-own-page"] is True
+    assert meta["references-fontsize"] == "9pt"
+    assert (result.paper.dir / "typst-template.typ").is_file()
+    assert (result.paper.dir / "typst-show.typ").is_file()
+    source = result.paper.entry.read_text(encoding="utf-8")
+    assert "{=typst}" not in source

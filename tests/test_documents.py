@@ -299,3 +299,27 @@ def test_lint_warns_on_alphabetic_numbering_and_accepts_1_1_1() -> None:
     assert not any(
         issue["code"] == "section-numbering" for issue in documents.lint(fixed)["issues"]
     )
+
+
+def test_lint_enforces_word_limit_band() -> None:
+    from paper_handler import documents
+
+    def paper(body_words: int) -> str:
+        body = " ".join(["word"] * body_words)
+        return (
+            "---\ntitle: T\nword-limit: 2000\nword-limit-tolerance: 0.1\n---\n\n"
+            f"## Introduction\n\n{body}\n\n## Conclusion\n\nDone.\n"
+        )
+
+    ok = documents.lint(paper(1900))
+    assert ok["word_limit"]["status"] == "ok"
+    assert not any(i["code"].startswith("word-limit") for i in ok["issues"])
+
+    over = documents.lint(paper(2300))
+    assert over["ok"] is False
+    assert over["word_limit"]["status"] == "over"
+    assert any(i["code"] == "word-limit-exceeded" for i in over["issues"])
+
+    under = documents.lint(paper(1600))
+    assert under["word_limit"]["status"] == "under"
+    assert any(i["code"] == "word-limit-under" for i in under["issues"])

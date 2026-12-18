@@ -466,3 +466,49 @@ def test_paper_doctor_includes_remediation_hint(monkeypatch, no_tools: Path) -> 
     assert data["ok"] is False
     assert data["problem"] == "toolchain-missing"
     assert "PAPER_HANDLER_TOOLCHAIN_DIR" in data["hint"]
+
+
+def test_paper_context_includes_word_limit(make_paper, corpus: Path) -> None:
+    directory = make_paper("alpha")
+    entry = directory / "index.qmd"
+    import yaml
+
+    text = entry.read_text(encoding="utf-8")
+    end = text.index("\n---\n", 3)
+    front = yaml.safe_load(text[4:end])
+    front["word-limit"] = 2000
+    front["word-limit-tolerance"] = 0.1
+    entry.write_text(
+        "---\n" + yaml.safe_dump(front, sort_keys=False) + "---\n" + text[end + 5 :],
+        encoding="utf-8",
+    )
+    data = payload(call("paper_context", {"name": "alpha", "budget": 4000}))
+    assert data["word_limit"]["limit"] == 2000
+    assert data["word_limit"]["status"] == "under"
+
+
+def test_new_coursework_report_sets_front_matter(corpus: Path) -> None:
+    data = payload(
+        call(
+            "paper_new",
+            {
+                "name": "cw1",
+                "template": "coursework-report",
+                "title": "Report",
+                "author": "Ada",
+                "student_id": "S1",
+                "module": "Ethics",
+                "coursework": "CW1",
+                "word_limit": 1500,
+            },
+        )
+    )
+    assert data["ok"] is True
+    from paper_handler import frontmatter as fm
+
+    meta = fm.read(corpus / "papers" / "cw1" / "index.qmd")
+    assert meta["author"] == "Ada"
+    assert meta["student-id"] == "S1"
+    assert meta["module"] == "Ethics"
+    assert meta["coursework"] == "CW1"
+    assert meta["word-limit"] == 1500

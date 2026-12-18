@@ -333,3 +333,30 @@ def test_main_entry_renders_domain_errors(no_tools: Path, monkeypatch) -> None:
     with pytest.raises(SystemExit) as excinfo:
         main()
     assert excinfo.value.code == 1
+
+
+def test_new_coursework_report_options(runner: CliRunner, corpus: Path) -> None:
+    result = runner.invoke(
+        cli,
+        [
+            "new",
+            "cw1",
+            "--template",
+            "coursework-report",
+            "--title",
+            "Data Ethics Report",
+            "--author",
+            "Ada Lovelace",
+            "--student-id",
+            "S123456",
+            "--word-limit",
+            "2000",
+        ],
+    )
+    assert result.exit_code == 0, output_of(result)
+    entry = corpus / "papers" / "cw1" / "index.qmd"
+    meta = fm.read(entry)
+    assert meta["author"] == "Ada Lovelace"
+    assert meta["student-id"] == "S123456"
+    assert meta["word-limit"] == 2000
+    assert (corpus / "papers" / "cw1" / "typst-template.typ").is_file()

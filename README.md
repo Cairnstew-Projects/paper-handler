@@ -115,7 +115,7 @@ $ pip install .
 | Command | What it does |
 |---------|--------------|
 | `paper-handler init [DIR]` | Start a corpus: `paper-handler.toml`, `_quarto.yml`, `papers/`. |
-| `paper-handler new NAME` | Scaffold a paper from a template. `--engine`, `--template`, `--title`, `--force`. |
+| `paper-handler new NAME` | Scaffold a paper from a template. `--engine`, `--template`, `--title`, `--author`, `--student-id`, `--module`, `--coursework`, `--word-limit`, `--force`. |
 | `paper-handler render TARGET` | Render one paper. `--all` for the whole corpus, `--keep-going`, `-Q` to pass an argument through to Quarto. |
 | `paper-handler list` | Corpus contents and render state. `--json` for scripting. |
 | `paper-handler outline TARGET` | Heading tree and per-section word counts. `--json` for scripting. |
@@ -168,7 +168,16 @@ separately from the rest:
 - `words_references`, `words_appendix`, `abstract_words`.
 
 A 2,000-word limit therefore compares against `words_body`, not against a total
-that includes the reference list.
+that includes the reference list. Set `word-limit` and `word-limit-tolerance` in
+front matter (or pass `--word-limit` to `new`) and `lint`/`context` report the
+band: over the upper bound is an error, under the lower bound a warning.
+
+The `coursework-report` template ships an A4 cover page (title, subtitle,
+author, student ID, module, coursework), a declaration and abstract page, a
+table of contents, references on their own page, and a Typst prelude that keeps
+URLs from wrapping mid-string unless the URL is wider than the text block. All
+of it is controlled from front matter; the source document needs no raw Typst
+blocks. The template is Typst-only.
 
 ### Templates
 
@@ -180,6 +189,7 @@ Built-in templates live at `paper_handler/templates/`:
 | `latex-article` | latex | `format: pdf`, 11pt article class |
 | `research-article` | typst | research-paper sections (Related Work, Limitations) |
 | `literature-review` | typst | Introduction, Background, Themes, Synthesis, Gaps, Conclusion |
+| `coursework-report` | typst | cover, declaration, abstract, TOC, refs page, URL no-break, word-limit band |
 
 Typst templates use academic numbering (`section-numbering: "1.1.1"`) and
 `date-format: long` so `date: "22 October 2026"` stays readable. `date-format`

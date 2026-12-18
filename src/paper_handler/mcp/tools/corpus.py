@@ -12,6 +12,7 @@ from paper_handler.mcp.context import (
     close_corpus,
     corpus_pinned,
     empty_corpus_hint,
+    int_arg,
     open_corpus,
     paper_or_single,
     rel,
@@ -68,6 +69,12 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
         {
             "name": {"type": "string", "description": "lowercase-dashed directory name"},
             "title": {"type": "string"},
+            "author": {"type": "string"},
+            "subtitle": {"type": "string"},
+            "student_id": {"type": "string"},
+            "module": {"type": "string"},
+            "coursework": {"type": "string"},
+            "word_limit": {"type": "integer"},
             "engine": {"type": "string", "enum": ["typst", "latex", "both"]},
             "template": {"type": "string"},
             "force": {"type": "boolean", "default": False},
@@ -85,6 +92,12 @@ def paper_new(args: dict[str, Any]) -> dict[str, Any]:
             template=str_arg(args, "template") or None,
             engine=str_arg(args, "engine") or None,
             title=str_arg(args, "title") or None,
+            author=str_arg(args, "author") or None,
+            subtitle=str_arg(args, "subtitle") or None,
+            student_id=str_arg(args, "student_id") or None,
+            module=str_arg(args, "module") or None,
+            coursework=str_arg(args, "coursework") or None,
+            word_limit=int_arg(args, "word_limit"),
             force=bool_arg(args, "force"),
         )
     except (ScaffoldError, ValueError) as exc:

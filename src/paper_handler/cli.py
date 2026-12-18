@@ -161,6 +161,17 @@ def init(directory: Path, engine: str | None, papers_dir_name: str, force: bool)
 )
 @click.option("--engine", "-e", type=click.Choice(ENGINES), help="PDF engine for this paper.")
 @click.option("--title", default=None, help="Paper title (defaults to a title-cased name).")
+@click.option("--author", default=None, help="Author name.")
+@click.option("--subtitle", default=None, help="Cover subtitle.")
+@click.option("--student-id", default=None, help="Student ID for the cover page.")
+@click.option("--module", default=None, help="Module name for the cover page.")
+@click.option("--coursework", default=None, help="Coursework label for the cover page.")
+@click.option(
+    "--word-limit",
+    type=click.IntRange(min=1),
+    default=None,
+    help="Assessable body word limit (written to front matter).",
+)
 @click.option(
     "--papers-dir",
     type=click.Path(path_type=Path, file_okay=False),
@@ -174,6 +185,12 @@ def new(
     template: str | None,
     engine: str | None,
     title: str | None,
+    author: str | None,
+    subtitle: str | None,
+    student_id: str | None,
+    module: str | None,
+    coursework: str | None,
+    word_limit: int | None,
     papers_dir: Path | None,
     force: bool,
 ) -> None:
@@ -186,6 +203,12 @@ def new(
             template=template,
             engine=engine,
             title=title,
+            author=author,
+            subtitle=subtitle,
+            student_id=student_id,
+            module=module,
+            coursework=coursework,
+            word_limit=word_limit,
             papers_dir=papers_dir,
             force=force,
         )
@@ -388,6 +411,13 @@ def lint(target: Path | None, as_json: bool, max_issues: int) -> None:
             f"  {reading['words']} words, {reading['avg_sentence']} words/sentence"
             + (f", Flesch {reading['flesch']}" if reading["flesch"] is not None else "")
         )
+        limit = report.get("word_limit")
+        if limit:
+            click.echo(
+                f"  body {limit['words']} words (limit {limit['limit']} "
+                f"± {limit['tolerance'] * 100:g}%: {limit['min']}-{limit['max']}, "
+                f"{limit['status']})"
+            )
     if report["errors"]:
         raise SystemExit(1)
 
