@@ -28,6 +28,24 @@ $endif$
 $if(declaration)$
   declaration: [$declaration$],
 $endif$
+$if(mainfont)$
+  font: ("$mainfont$",),
+$endif$
+$if(fontsize)$
+  fontsize: $fontsize$,
+$endif$
+$if(linestretch)$
+  linestretch: $linestretch$,
+$endif$
+$if(papersize)$
+  paper-size: "$papersize$",
+$endif$
+$if(margin)$
+  margin: ($for(margin/pairs)$$margin.key$: $margin.value$,$endfor$),
+$endif$
+$if(page-numbering)$
+  page-numbering: "$page-numbering$",
+$endif$
 $if(toc)$
   toc: $toc$,
 $endif$

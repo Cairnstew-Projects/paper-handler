@@ -135,9 +135,9 @@ class Paper:
         return "current" if pdf >= source else "stale"
 
     @property
-    def rendered(self) -> str:
-        """Backward-compatible alias for :attr:`render_state`."""
-        return self.render_state
+    def rendered(self) -> bool:
+        """Backward-compatible alias: whether a rendered PDF exists."""
+        return self.pdf.is_file()
 
     @property
     def front_matter(self) -> dict[str, Any]:

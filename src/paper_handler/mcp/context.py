@@ -62,6 +62,10 @@ def open_corpus(path: str | Path) -> Session:
     else:
         corpus = target
         config = Config(papers_dir=corpus)
+        if (target.parent / config_mod.PROJECT_FILE).is_file():
+            parent_config = load_config(cwd=target.parent)
+            if resolve_papers_dir(parent_config) == corpus:
+                config = parent_config
     _SESSION_CORPUS = corpus
     _SESSION_CONFIG = config
     return Session(config=config, corpus=corpus)
@@ -85,6 +89,8 @@ def empty_corpus_hint(current: Session) -> str:
             f"No papers in pinned corpus {current.corpus}. "
             "Create one with paper_new."
         )
+    if current.config.papers_dir is not None:
+        return f"No papers in {current.corpus}. Create one with paper_new."
     if config_mod.find_project_file(Path.cwd()) is None:
         candidates = config_mod.corpus_candidates(Path.cwd())
         hint = "No corpus at or above cwd. Pin one with paper_open_corpus(path)."

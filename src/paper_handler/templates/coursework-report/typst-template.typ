@@ -32,6 +32,12 @@ $endif$
   abstract: none,
   declaration-title: "Declaration of Originality",
   declaration: none,
+  font: none,
+  fontsize: 11pt,
+  linestretch: 1,
+  paper-size: "a4",
+  margin: (x: 2.5cm, y: 2.5cm),
+  page-numbering: "1",
   toc: false,
   toc-title: "Table of Contents",
   toc_depth: 3,
@@ -39,12 +45,13 @@ $endif$
   doc,
 ) = {
   set page(
-    paper: "a4",
-    margin: (x: 2.5cm, y: 2.5cm),
-    numbering: "1",
+    paper: paper-size,
+    margin: margin,
+    numbering: page-numbering,
   )
-  set text(size: 11pt)
-  set par(justify: true)
+  set text(size: fontsize)
+  set text(font: font) if font != none
+  set par(justify: true, leading: linestretch * 0.65em)
   set heading(numbering: sectionnumbering)
 
   // Keep URLs together unless one is wider than the text block.

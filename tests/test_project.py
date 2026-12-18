@@ -83,7 +83,8 @@ def test_pdf_property_follows_entry(tmp_path: Path) -> None:
     entry.write_text("---\ntitle: t\n---\n")
     paper = project._build(directory, entry, "p")
     assert paper.pdf == directory / "index.pdf"
-    assert paper.rendered == "never"
+    assert paper.render_state == "never"
+    assert paper.rendered is False
     assert paper.pdf_mtime is None
     assert paper.source_mtime is not None
 

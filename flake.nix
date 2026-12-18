@@ -160,7 +160,7 @@
           # A client launched through `nix shell` has a sanitised PATH; export
           # the render toolchain explicitly so the server can still render.
           mcp-server-with-toolchain = p.pkgs.writeShellScriptBin "paper-handler-mcp" ''
-            export PAPER_HANDLER_TOOLCHAIN_DIR="${toolchain}/bin''${PAPER_HANDLER_TOOLCHAIN_DIR:+:$PAPER_HANDLER_TOOLCHAIN_DIR}"
+            export PAPER_HANDLER_TOOLCHAIN_DIR="''${PAPER_HANDLER_TOOLCHAIN_DIR:-${toolchain}/bin}"
             exec ${mcpServer}/bin/paper-handler-mcp "$@"
           '';
           inherit toolchain;

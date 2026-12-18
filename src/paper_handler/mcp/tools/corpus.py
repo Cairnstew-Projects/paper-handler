@@ -67,7 +67,11 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
     }
     if not papers:
         result["hint"] = empty_corpus_hint(current)
-        if not corpus_pinned() and config_mod.find_project_file() is None:
+        if (
+            not corpus_pinned()
+            and current.config.papers_dir is None
+            and config_mod.find_project_file() is None
+        ):
             result["candidates"] = [
                 str(path) for path in config_mod.corpus_candidates()
             ]
