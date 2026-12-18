@@ -96,6 +96,14 @@ $ nix run github:Cairnstew-Projects/paper-handler -- doctor
 $ nix profile install github:Cairnstew-Projects/paper-handler
 ```
 
+To launch a server that can render from a bare `nix shell`, include the
+toolchain and point the client at it (or use `packages.mcp-server-with-toolchain`,
+which sets `PAPER_HANDLER_TOOLCHAIN_DIR` itself):
+
+```console
+$ nix shell github:Cairnstew-Projects/paper-handler github:Cairnstew-Projects/paper-handler#toolchain --command paper-handler-mcp
+```
+
 Or, with any Python ≥ 3.11 and a Quarto on PATH:
 
 ```console
@@ -126,6 +134,14 @@ $ pip install .
 Every render runs with the *paper's own directory* as the working directory,
 so `bibliography: references.bib` and relative `include` paths resolve the way
 you expect no matter where you invoked the CLI from.
+
+Rendering is **Quarto-only**. Typst bootstrap or wrapper files in the paper
+directory (`wrapper.typ`, `body.typ`) are not consulted, even though they look
+like customisation points. To customise the PDF, use `format: typst:` variables
+(`fontsize`, `mainfont`, `margin`, `linestretch`, `section-numbering`,
+`date-format`), `include-in-header:` for Typst prelude code, or
+`template-partials` for the generated title block. `paper_render` overwrites
+the output in place; keep exactly one rendered artefact per paper directory.
 
 ### Toolchain overrides for a long-lived MCP server
 
@@ -194,6 +210,7 @@ $ nix run .#mcp-server     # straight from the flake
 | Flake output | What it is |
 |--------------|------------|
 | `packages.mcp-server` | The server binary (`paper-handler-mcp`) |
+| `packages.mcp-server-with-toolchain` | Same server with the render toolchain wired into `PATH` |
 | `apps.mcp-server` | `nix run .#mcp-server` |
 | `checks.mcp-protocol` | Drives the packaged server with real JSON-RPC in the sandbox |
 | `homeManagerModules.opencode` | One import: CLI/toolchain + paper-handler MCP (+ optional researcher MCP) |
@@ -254,7 +271,8 @@ A generic local stdio server entry:
 ```
 
 For this repository's opencode setup, point at the flake output so the server
-and its config stay pinned:
+and its config stay pinned, and give it the render toolchain explicitly — a
+sanitised `nix shell` PATH otherwise hides `quarto`/`typst` from the server:
 
 ```nix
 my.programs.opencode.mcp.paper-handler = {
@@ -262,8 +280,13 @@ my.programs.opencode.mcp.paper-handler = {
   command = [
     "${inputs.paper-handler.packages.${pkgs.system}.mcp-server}/bin/paper-handler-mcp"
   ];
+  environment.PAPER_HANDLER_TOOLCHAIN_DIR =
+    "${inputs.paper-handler.packages.${pkgs.system}.toolchain}/bin";
 };
 ```
+
+Or use `packages.mcp-server-with-toolchain`, which exports
+`PAPER_HANDLER_TOOLCHAIN_DIR` in a wrapper so the client entry stays one line.
 
 The server discovers the corpus from its working directory, exactly like the
 CLI. Launch it from a corpus root, or set `PAPER_HANDLER_CONFIG` to an
