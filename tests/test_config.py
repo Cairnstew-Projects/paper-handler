@@ -9,6 +9,7 @@ import pytest
 from paper_handler.config import (
     Config,
     ConfigError,
+    corpus_candidates,
     load_config,
     resolve_papers_dir,
 )
@@ -175,3 +176,19 @@ def test_resolve_papers_dir_falls_back_to_papers_beside_config(
     monkeypatch.chdir(tmp_path)
 
     assert resolve_papers_dir(Config()) == (tmp_path / "papers").resolve()
+
+
+def test_corpus_candidates_are_bounded_and_skip_metadata(tmp_path: Path) -> None:
+    good = tmp_path / "a" / "b" / "c" / "d"
+    good.mkdir(parents=True)
+    (good / "paper-handler.toml").write_text("", encoding="utf-8")
+    too_deep = tmp_path / "a" / "b" / "c" / "d" / "e" / "f"
+    too_deep.mkdir(parents=True)
+    (too_deep / "paper-handler.toml").write_text("", encoding="utf-8")
+    hidden = tmp_path / "node_modules" / "pkg"
+    hidden.mkdir(parents=True)
+    (hidden / "paper-handler.toml").write_text("", encoding="utf-8")
+
+    assert corpus_candidates(tmp_path) == [
+        Path("a/b/c/d/paper-handler.toml")
+    ]

@@ -374,3 +374,42 @@ def test_paper_init_pins_the_new_corpus(tmp_path: Path) -> None:
     created = payload(call("paper_new", {"name": "alpha", "title": "Alpha"}))
     assert created["ok"] is True
     assert (target / "papers" / "alpha" / "index.qmd").is_file()
+
+
+def test_paper_list_hints_at_subdirectory_corpus(tmp_path: Path, monkeypatch) -> None:
+    vault = tmp_path / "vault"
+    corpus_root = vault / "Data_Ethics" / "Coursework" / "1" / "report"
+    (corpus_root / "papers" / "cw1").mkdir(parents=True)
+    (corpus_root / "paper-handler.toml").write_text(
+        'engine = "typst"\npapers_dir = "papers"\n', encoding="utf-8"
+    )
+    (corpus_root / "papers" / "cw1" / "index.qmd").write_text(
+        "---\ntitle: CW1\n---\n\n## Introduction\n\nText.\n", encoding="utf-8"
+    )
+    (vault / "node_modules" / "pkg").mkdir(parents=True)
+    (vault / "node_modules" / "pkg" / "paper-handler.toml").write_text("", encoding="utf-8")
+    monkeypatch.chdir(vault)
+
+    listed = payload(call("paper_list"))
+    assert listed["count"] == 0
+    assert "paper_open_corpus" in listed["hint"]
+    assert listed["candidates"] == [
+        "Data_Ethics/Coursework/1/report/paper-handler.toml"
+    ]
+
+    for tool_name in ("paper_context", "paper_outline"):
+        response = call(tool_name)
+        assert response["result"]["isError"] is True
+        assert "paper_open_corpus" in response["result"]["content"][0]["text"]
+        assert "Data_Ethics/Coursework/1/report/paper-handler.toml" in response[
+            "result"
+        ]["content"][0]["text"]
+
+    opened = payload(
+        call(
+            "paper_open_corpus",
+            {"path": str(corpus_root / "paper-handler.toml")},
+        )
+    )
+    assert opened["ok"] is True
+    assert opened["count"] == 1

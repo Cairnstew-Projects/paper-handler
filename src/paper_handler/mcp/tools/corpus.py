@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from paper_handler import config as config_mod
 from paper_handler import documents, project, toolchain
 from paper_handler.mcp.context import (
     ToolError,
     bool_arg,
     close_corpus,
+    corpus_pinned,
+    empty_corpus_hint,
     open_corpus,
     paper_or_single,
     rel,
@@ -28,7 +31,7 @@ from paper_handler.scaffold import ScaffoldError, list_templates, scaffold
 def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     papers = project.discover(current.corpus)
-    return {
+    result: dict[str, Any] = {
         "corpus": str(current.corpus),
         "count": len(papers),
         "papers": [
@@ -45,6 +48,13 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
             for item in papers
         ],
     }
+    if not papers:
+        result["hint"] = empty_corpus_hint(current)
+        if not corpus_pinned() and config_mod.find_project_file() is None:
+            result["candidates"] = [
+                str(path) for path in config_mod.corpus_candidates()
+            ]
+    return result
 
 
 @tool(
