@@ -98,6 +98,9 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
 def paper_new(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     name = str_arg(args, "name", required=True)
+    word_limit = int_arg(args, "word_limit")
+    if word_limit is not None and word_limit < 1:
+        raise ToolError("word_limit must be a positive integer")
     try:
         result = scaffold(
             name,
@@ -110,7 +113,7 @@ def paper_new(args: dict[str, Any]) -> dict[str, Any]:
             student_id=str_arg(args, "student_id") or None,
             module=str_arg(args, "module") or None,
             coursework=str_arg(args, "coursework") or None,
-            word_limit=int_arg(args, "word_limit"),
+            word_limit=word_limit,
             force=bool_arg(args, "force"),
         )
     except (ScaffoldError, ValueError) as exc:

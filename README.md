@@ -115,7 +115,7 @@ $ pip install .
 | Command | What it does |
 |---------|--------------|
 | `paper-handler init [DIR]` | Start a corpus: `paper-handler.toml`, `_quarto.yml`, `papers/`. |
-| `paper-handler new NAME` | Scaffold a paper from a template. `--engine`, `--template`, `--title`, `--author`, `--student-id`, `--module`, `--coursework`, `--word-limit`, `--force`. |
+| `paper-handler new NAME` | Scaffold a paper from a template. `--engine`, `--template`, `--title`, `--author`, `--subtitle`, `--student-id`, `--module`, `--coursework`, `--word-limit`, `--force`. |
 | `paper-handler render TARGET` | Render one paper. `--all` for the whole corpus, `--keep-going`, `-Q` to pass an argument through to Quarto. |
 | `paper-handler list` | Corpus contents and render state. `--json` for scripting. |
 | `paper-handler export TARGET --format md --out PATH` | Write a plain Markdown mirror with a generated banner and content hash; `--check` exits 1 when stale. |
@@ -192,8 +192,9 @@ Built-in templates live at `paper_handler/templates/`:
 | `literature-review` | typst | Introduction, Background, Themes, Synthesis, Gaps, Conclusion |
 | `coursework-report` | typst | cover, declaration, abstract, TOC, refs page, URL no-break, word-limit band |
 
-Typst templates use academic numbering (`section-numbering: "1.1.1"`) and
-`date-format: long` so `date: "22 October 2026"` stays readable. `date-format`
+`typst-article` and `coursework-report` use academic numbering
+(`section-numbering: "1.1.1"`) and `date-format: long` so
+`date: "22 October 2026"` stays readable. `date-format`
 takes Quarto's `iso`, `full`, `long`, `medium` or `short` names — **not**
 strftime: `date-format: "d MMMM yyyy"` renders literally. If front matter sets
 `number-sections: true` without changing the default alphabetic numbering
@@ -221,7 +222,7 @@ $ nix run .#mcp-server     # straight from the flake
 | Flake output | What it is |
 |--------------|------------|
 | `packages.mcp-server` | The server binary (`paper-handler-mcp`) |
-| `packages.mcp-server-with-toolchain` | Same server with the render toolchain wired into `PATH` |
+| `packages.mcp-server-with-toolchain` | Same server with `PAPER_HANDLER_TOOLCHAIN_DIR` exported |
 | `apps.mcp-server` | `nix run .#mcp-server` |
 | `checks.mcp-protocol` | Drives the packaged server with real JSON-RPC in the sandbox |
 | `homeManagerModules.opencode` | One import: CLI/toolchain + paper-handler MCP (+ optional researcher MCP) |
