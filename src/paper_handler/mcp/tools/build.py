@@ -62,6 +62,8 @@ def paper_render(args: dict[str, Any]) -> dict[str, Any]:
             "engine": engine,
             "seconds": round(time.monotonic() - started, 2),
             "pdf": rel(item.pdf, current),
+            "pdf_mtime": item.pdf_mtime,
+            "source_mtime": item.source_mtime,
             "bytes": item.pdf.stat().st_size if item.pdf.is_file() else 0,
         }
         if status != 0:
@@ -101,6 +103,11 @@ def paper_render(args: dict[str, Any]) -> dict[str, Any]:
         "ok": not failed,
         "engine": engine,
         "rendered": rendered,
+        "pdf_mtimes": {
+            item.name: item.pdf_mtime
+            for item in papers
+            if item.name in rendered
+        },
         "failed": failed,
         "seconds": round(time.monotonic() - started, 2),
     }

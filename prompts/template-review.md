@@ -23,7 +23,11 @@ Scope: {{default "all built-in templates" .scope}}.
   Typst and PDF outputs.
 - Template parity: each template's structure matches its documented purpose
   (`typst-article`, `latex-article`, `research-article`,
-  `literature-review`), and `README.md` matches the files present.
+  `literature-review`, `coursework-report`), and `README.md` matches the files
+  present.
+- Custom Typst partials in a template (`typst-template.typ`, `typst-show.typ`)
+  map every front-matter field the docs promise and do not break Quarto's
+  standard variables.
 - Any mismatch with engine/format mapping or the example corpus that would
   fail `nix flake check`.
 

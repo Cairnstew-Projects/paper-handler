@@ -1,0 +1,57 @@
+---
+title: "{{title}}"
+subtitle: ""
+author: A. Author
+student-id: ""
+module: ""
+coursework: ""
+date: "{{date}}"
+date-format: long
+format:
+  typst:
+    template-partials:
+      - typst-template.typ
+      - typst-show.typ
+bibliography: references.bib
+reference-section-title: References
+references-on-own-page: true
+references-fontsize: 9pt
+number-sections: true
+section-numbering: "1.1.1"
+toc: true
+toc-depth: 3
+declaration: |
+  I declare that this coursework is my own work. All sources have been
+  acknowledged and cited.
+status: draft
+keywords: [coursework]
+abstract: |
+  Replace this stub with 120-250 words: the question, the approach, the
+  headline finding and its implication.
+word-limit: 2000
+word-limit-tolerance: 0.1
+---
+
+## Introduction
+
+Open with the motivation and the claim. Cite prior work with a bracketed
+citation such as [@doe2024], or run one inline with `@doe2024` inside a
+sentence.
+
+## Method
+
+Describe what was done, with enough detail to reproduce it.
+
+## Results
+
+Report the measure, the baseline and the effect. Every table and figure needs
+a caption that states its takeaway.
+
+## Discussion
+
+Interpret the result, state the limitations honestly, and say what would
+change your mind.
+
+## Conclusion
+
+Restate the contribution in one or two sentences.

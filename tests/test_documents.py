@@ -284,3 +284,42 @@ def test_word_components_exclude_references_and_appendices() -> None:
     assert pack["words"] == 5
     assert pack["words_references"] == 4
     assert pack["words_appendix"] == 2
+
+
+def test_lint_warns_on_alphabetic_numbering_and_accepts_1_1_1() -> None:
+    from paper_handler import documents
+
+    base = "---\ntitle: T\nnumber-sections: true\n---\n\n## Introduction\n\nText.\n"
+    report = documents.lint(base)
+    assert any(issue["code"] == "section-numbering" for issue in report["issues"])
+
+    fixed = base.replace(
+        "number-sections: true\n", 'number-sections: true\nsection-numbering: "1.1.1"\n'
+    )
+    assert not any(
+        issue["code"] == "section-numbering" for issue in documents.lint(fixed)["issues"]
+    )
+
+
+def test_lint_enforces_word_limit_band() -> None:
+    from paper_handler import documents
+
+    def paper(body_words: int) -> str:
+        body = " ".join(["word"] * body_words)
+        return (
+            "---\ntitle: T\nword-limit: 2000\nword-limit-tolerance: 0.1\n---\n\n"
+            f"## Introduction\n\n{body}\n\n## Conclusion\n\nDone.\n"
+        )
+
+    ok = documents.lint(paper(1900))
+    assert ok["word_limit"]["status"] == "ok"
+    assert not any(i["code"].startswith("word-limit") for i in ok["issues"])
+
+    over = documents.lint(paper(2300))
+    assert over["ok"] is False
+    assert over["word_limit"]["status"] == "over"
+    assert any(i["code"] == "word-limit-exceeded" for i in over["issues"])
+
+    under = documents.lint(paper(1600))
+    assert under["word_limit"]["status"] == "under"
+    assert any(i["code"] == "word-limit-under" for i in under["issues"])

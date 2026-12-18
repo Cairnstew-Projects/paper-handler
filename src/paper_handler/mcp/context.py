@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from paper_handler import config as config_mod
 from paper_handler import project
 from paper_handler.config import Config, load_config, resolve_papers_dir
 from paper_handler.project import Paper
@@ -30,7 +31,8 @@ class Session:
 
 def session() -> Session:
     if _SESSION_CORPUS is not None:
-        return Session(config=Config(papers_dir=_SESSION_CORPUS), corpus=_SESSION_CORPUS)
+        config = _SESSION_CONFIG or Config(papers_dir=_SESSION_CORPUS)
+        return Session(config=config, corpus=_SESSION_CORPUS)
     config = load_config()
     return Session(config=config, corpus=resolve_papers_dir(config))
 
@@ -39,16 +41,19 @@ def session() -> Session:
 #: Without it a global MCP registration only works when launched from a corpus
 #: root, which is not true for an editor or a vault.
 _SESSION_CORPUS: Path | None = None
+_SESSION_CONFIG: Config | None = None
 
 
 def open_corpus(path: str | Path) -> Session:
-    """Pin the session corpus, resolving a corpus root or a papers directory."""
-    global _SESSION_CORPUS
+    """Pin the session corpus, resolving a corpus root, papers dir or config file."""
+    global _SESSION_CORPUS, _SESSION_CONFIG
     target = Path(path).expanduser().resolve()
+    if target.is_file() and target.name == config_mod.PROJECT_FILE:
+        target = target.parent
     if not target.is_dir():
         raise ToolError(f"{target}: not a directory")
 
-    if (target / "paper-handler.toml").is_file():
+    if (target / config_mod.PROJECT_FILE).is_file():
         config = load_config(cwd=target)
         corpus = resolve_papers_dir(config)
     elif (target / "papers").is_dir():
@@ -57,13 +62,42 @@ def open_corpus(path: str | Path) -> Session:
     else:
         corpus = target
         config = Config(papers_dir=corpus)
+        if (target.parent / config_mod.PROJECT_FILE).is_file():
+            parent_config = load_config(cwd=target.parent)
+            if resolve_papers_dir(parent_config) == corpus:
+                config = parent_config
     _SESSION_CORPUS = corpus
+    _SESSION_CONFIG = config
     return Session(config=config, corpus=corpus)
 
 
 def close_corpus() -> None:
-    global _SESSION_CORPUS
+    global _SESSION_CORPUS, _SESSION_CONFIG
     _SESSION_CORPUS = None
+    _SESSION_CONFIG = None
+
+
+def corpus_pinned() -> bool:
+    """True once ``paper_open_corpus`` has pinned a corpus for this session."""
+    return _SESSION_CORPUS is not None
+
+
+def empty_corpus_hint(current: Session) -> str:
+    """Actionable next step when a session finds no papers."""
+    if corpus_pinned():
+        return (
+            f"No papers in pinned corpus {current.corpus}. "
+            "Create one with paper_new."
+        )
+    if current.config.papers_dir is not None:
+        return f"No papers in {current.corpus}. Create one with paper_new."
+    if config_mod.find_project_file(Path.cwd()) is None:
+        candidates = config_mod.corpus_candidates(Path.cwd())
+        hint = "No corpus at or above cwd. Pin one with paper_open_corpus(path)."
+        if candidates:
+            hint += " Candidates: " + ", ".join(str(path) for path in candidates)
+        return hint
+    return f"No papers in {current.corpus}. Create one with paper_new."
 
 
 def rel(path: Path, session_: Session) -> str:
@@ -90,7 +124,10 @@ def paper(name: str, session_: Session | None = None) -> Paper:
         candidates = [session_.corpus / candidate, session_.root / candidate, candidate]
     resolved_candidate = next((path for path in candidates if path.exists()), None)
     if resolved_candidate is None:
-        raise ToolError(f"no paper named {raw!r} in {session_.corpus}")
+        hint = ""
+        if not project.discover(session_.corpus):
+            hint = " " + empty_corpus_hint(session_)
+        raise ToolError(f"no paper named {raw!r} in {session_.corpus}.{hint}")
 
     resolved = resolved_candidate.resolve()
     try:
@@ -113,7 +150,7 @@ def paper_or_single(name: str | None, session_: Session | None = None) -> Paper:
     if len(papers) == 1:
         return papers[0]
     if not papers:
-        raise ToolError(f"no papers in {session_.corpus}")
+        raise ToolError(empty_corpus_hint(session_))
     names = ", ".join(p.name for p in papers)
     raise ToolError(f"paper name is required (corpus has: {names})")
 
