@@ -2,7 +2,7 @@
 #
 # The per-user counterpart of nix/module.nix.  Import it from the flake:
 #
-#   inputs.paper-handler.url = "github:Cairnstew/paper-handler";
+#   inputs.paper-handler.url = "github:Cairnstew-Projects/paper-handler";
 #
 #   imports = [ inputs.paper-handler.homeManagerModules.default ];
 #   my.programs.paper-handler.enable = true;

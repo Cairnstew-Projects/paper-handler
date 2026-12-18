@@ -2,7 +2,7 @@
 #
 # Import from the flake:
 #
-#   inputs.paper-handler.url = "github:Cairnstew/paper-handler";
+#   inputs.paper-handler.url = "github:Cairnstew-Projects/paper-handler";
 #
 #   imports = [ inputs.paper-handler.nixosModules.default ];
 #   my.programs.paper-handler.enable = true;
