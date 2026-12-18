@@ -284,3 +284,18 @@ def test_word_components_exclude_references_and_appendices() -> None:
     assert pack["words"] == 5
     assert pack["words_references"] == 4
     assert pack["words_appendix"] == 2
+
+
+def test_lint_warns_on_alphabetic_numbering_and_accepts_1_1_1() -> None:
+    from paper_handler import documents
+
+    base = "---\ntitle: T\nnumber-sections: true\n---\n\n## Introduction\n\nText.\n"
+    report = documents.lint(base)
+    assert any(issue["code"] == "section-numbering" for issue in report["issues"])
+
+    fixed = base.replace(
+        "number-sections: true\n", 'number-sections: true\nsection-numbering: "1.1.1"\n'
+    )
+    assert not any(
+        issue["code"] == "section-numbering" for issue in documents.lint(fixed)["issues"]
+    )

@@ -3,6 +3,11 @@ title: "{{title}}"
 author: A. Author
 date: "{{date}}"
 format: {{format}}
+# Academic defaults: 1.1.1 numbering (Quarto's default is alphabetic 1.1.a)
+# and `date-format` uses Quarto's iso|full|long|medium|short names, not strftime.
+number-sections: true
+section-numbering: "1.1.1"
+date-format: long
 bibliography: references.bib
 reference-section-title: References
 status: draft

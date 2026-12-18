@@ -160,10 +160,17 @@ Built-in templates live at `paper_handler/templates/`:
 
 | Template | Engine | Output |
 |----------|--------|--------|
-| `typst-article` | typst | `format: typst` |
+| `typst-article` | typst | `format: typst`; 1.1.1 numbering, `date-format: long` |
 | `latex-article` | latex | `format: pdf`, 11pt article class |
 | `research-article` | typst | research-paper sections (Related Work, Limitations) |
 | `literature-review` | typst | Introduction, Background, Themes, Synthesis, Gaps, Conclusion |
+
+Typst templates use academic numbering (`section-numbering: "1.1.1"`) and
+`date-format: long` so `date: "22 October 2026"` stays readable. `date-format`
+takes Quarto's `iso`, `full`, `long`, `medium` or `short` names — **not**
+strftime: `date-format: "d MMMM yyyy"` renders literally. If front matter sets
+`number-sections: true` without changing the default alphabetic numbering
+(`1.1.a`), `paper-handler lint` warns.
 
 Put a directory of the same shape in `<papers_dir>/.templates/` (or set
 `templates_dir`) to add your own; same-named corpus templates win.

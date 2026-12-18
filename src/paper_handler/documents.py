@@ -539,6 +539,21 @@ def lint(
                     )
                 )
 
+    # Academic numbering: Quarto's Typst default is alphabetic (1.1.a), which
+    # looks wrong in a numbered report and disagrees with prose cross-references.
+    numbering_enabled = meta.get("number-sections", meta.get("number_sections"))
+    if numbering_enabled is True or str(numbering_enabled).casefold() == "true":
+        numbering = meta.get("section-numbering", meta.get("section_numbering"))
+        if numbering is None or str(numbering).strip() == "1.1.a":
+            issues.append(
+                _issue(
+                    "warning",
+                    "section-numbering",
+                    'number-sections is true with the alphabetic default; set '
+                    'section-numbering: "1.1.1" for academic numbering',
+                )
+            )
+
     # Abstract length.
     abstract = meta.get("abstract")
     if isinstance(abstract, str):
