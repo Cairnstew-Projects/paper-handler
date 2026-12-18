@@ -121,7 +121,7 @@ def paper_or_single(name: str | None, session_: Session | None = None) -> Paper:
 def text_of(paper_: Paper) -> str:
     try:
         return paper_.entry.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise ToolError(f"cannot read {paper_.entry}: {exc}") from exc
 
 

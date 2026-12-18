@@ -153,8 +153,10 @@ def _manifest_file(
     fallback: str,
 ) -> Path:
     """Resolve a manifest-declared file, refusing anything outside the bundle."""
-    relative = files.get(name) or fallback
-    if not isinstance(relative, str):
+    relative = files.get(name)
+    if relative is None or relative == "":
+        relative = fallback
+    elif not isinstance(relative, str):
         raise ResearchError(f"{manifest_path}: files.{name} must be a string")
     candidate = (root / relative).resolve()
     try:
@@ -201,10 +203,8 @@ def load_handoff(path: str | Path) -> Handoff:
 
     counts = manifest.get("counts") or {}
     for count_key, count_value in counts.items():
-        try:
-            int(count_value)
-        except (TypeError, ValueError) as exc:
-            raise ResearchError(f"{manifest_path}: counts.{count_key} must be an integer") from exc
+        if isinstance(count_value, bool) or not isinstance(count_value, int):
+            raise ResearchError(f"{manifest_path}: counts.{count_key} must be an integer")
 
     files = manifest.get("files") or {}
     papers_path = _manifest_file(root, manifest_path, files, "papers", "papers.json")

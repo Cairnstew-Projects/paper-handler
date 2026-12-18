@@ -153,9 +153,13 @@ def handle(message: Any, *, debug: bool = False) -> dict[str, Any] | None:
             name = params.get("name")
             if not isinstance(name, str) or not name:
                 raise JsonRpcError(-32602, "prompts/get requires a name")
-            arguments = params.get("arguments") or {}
-            if not isinstance(arguments, dict):
+            raw_arguments = params.get("arguments")
+            if raw_arguments is None:
+                arguments = {}
+            elif not isinstance(raw_arguments, dict):
                 raise JsonRpcError(-32602, "arguments must be an object")
+            else:
+                arguments = raw_arguments
             try:
                 result = prompts.get(name, arguments)
             except KeyError as exc:

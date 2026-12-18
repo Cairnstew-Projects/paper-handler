@@ -195,7 +195,7 @@ def paper_meta_get(args: dict[str, Any]) -> dict[str, Any]:
     item = paper_or_single(str_arg(args, "name") or None, current)
     try:
         meta = frontmatter.read(item.entry)
-    except (frontmatter.FrontMatterError, OSError) as exc:
+    except (frontmatter.FrontMatterError, OSError, UnicodeDecodeError) as exc:
         raise ToolError(str(exc)) from exc
     key = str_arg(args, "key")
     if key:
@@ -233,7 +233,7 @@ def paper_meta_set(args: dict[str, Any]) -> dict[str, Any]:
         meta = frontmatter.read(item.entry)
         meta[key] = parsed
         frontmatter.write(item.entry, meta)
-    except (frontmatter.FrontMatterError, OSError) as exc:
+    except (frontmatter.FrontMatterError, OSError, UnicodeDecodeError) as exc:
         raise ToolError(str(exc)) from exc
     return {"ok": True, "paper": item.name, "key": key, "value": parsed}
 

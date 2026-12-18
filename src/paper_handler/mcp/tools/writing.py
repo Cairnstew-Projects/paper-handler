@@ -255,7 +255,12 @@ def paper_write_abstract(args: dict[str, Any]) -> dict[str, Any]:
     try:
         receipt = documents.set_abstract(item.entry, abstract)
         report = documents.lint(text_of(item), bib_paths(item))
-    except (frontmatter.FrontMatterError, documents.DocumentError, OSError) as exc:
+    except (
+        frontmatter.FrontMatterError,
+        documents.DocumentError,
+        OSError,
+        UnicodeDecodeError,
+    ) as exc:
         raise ToolError(str(exc)) from exc
     return {
         "ok": report["ok"],
