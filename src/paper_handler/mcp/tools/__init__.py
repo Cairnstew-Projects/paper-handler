@@ -6,6 +6,6 @@ server; ``server.py`` never needs to change.
 
 from __future__ import annotations
 
-from paper_handler.mcp.tools import build, corpus, quality, research, writing  # noqa: F401,E402
+from paper_handler.mcp.tools import build, corpus, export, quality, research, writing  # noqa: F401,E402
 
-__all__ = ["build", "corpus", "quality", "research", "writing"]
+__all__ = ["build", "corpus", "export", "quality", "research", "writing"]

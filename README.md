@@ -118,6 +118,7 @@ $ pip install .
 | `paper-handler new NAME` | Scaffold a paper from a template. `--engine`, `--template`, `--title`, `--author`, `--student-id`, `--module`, `--coursework`, `--word-limit`, `--force`. |
 | `paper-handler render TARGET` | Render one paper. `--all` for the whole corpus, `--keep-going`, `-Q` to pass an argument through to Quarto. |
 | `paper-handler list` | Corpus contents and render state. `--json` for scripting. |
+| `paper-handler export TARGET --format md --out PATH` | Write a plain Markdown mirror with a generated banner and content hash; `--check` exits 1 when stale. |
 | `paper-handler outline TARGET` | Heading tree and per-section word counts. `--json` for scripting. |
 | `paper-handler lint TARGET` | Placeholders, heading jumps, long prose, undefined citations, readability. Exits 1 on errors. |
 | `paper-handler meta get\|set KEY` | Read or edit YAML front matter. `set` parses YAML, so `set year 2026` stores a number. |
@@ -232,7 +233,7 @@ ask for one section.
 
 | Tool | Use it for |
 |------|------------|
-| `paper_list` | Corpus index with status, engine and word counts. Start here. |
+| `paper_list` | Corpus index with status, engine, render state, export state and word counts. Start here. |
 | `paper_context` | Budgeted context pack: outline, citations, issues, style rules. |
 | `paper_outline` | Heading tree and per-section word counts. |
 | `paper_read_section` | One section, truncated to `max_tokens`. |
@@ -240,7 +241,8 @@ ask for one section.
 | `paper_write_abstract` | Set the front-matter abstract. |
 | `paper_lint` | Placeholders, heading jumps, long prose, undefined citations, readability. |
 | `paper_new` / `paper_init` | Scaffold a paper or a corpus. |
-| `paper_render` | Render and get the PDF path, size and a short failure tail. |
+| `paper_render` | Render and get the PDF path, size, output mtime and a short failure tail. |
+| `paper_export` | Export to Markdown (banner + content hash) or check an existing export is current. |
 | `paper_meta_get` / `paper_meta_set` | Read or edit front matter. |
 | `paper_bib_check` / `paper_bib_init` | Bibliography hygiene. |
 | `paper_templates` / `paper_doctor` | Discover templates; doctor probes the tools and runs an HTML smoke render. |
@@ -388,6 +390,19 @@ the full brief is only fetched on demand. The handoff schema is versioned
 (`schema_version: 1`); a newer bundle is rejected with a clear message rather
 than read incorrectly.
 
+### Exporting plain Markdown
+
+```console
+$ paper-handler export cw1 --format md --out "CW1 Report.md"
+$ paper-handler export cw1 --check --out "CW1 Report.md"
+```
+
+The file starts with a `GENERATED from ...` banner and a content hash, then
+renders the front-matter title/author, declaration, abstract, a generated
+table of contents, the body and the cited references as plain Markdown. Set
+`export_md = "exports/{name}.md"` in `paper-handler.toml` to make the target
+implicit (and let `paper_list` report `export: stale` alongside `rendered`).
+
 ## Configuration
 
 ```toml
@@ -395,6 +410,7 @@ than read incorrectly.
 engine = "typst"             # typst | latex | both
 papers_dir = "papers"        # relative to this file
 templates_dir = "templates"  # optional
+export_md = "exports/{name}.md"  # optional Markdown export target
 ```
 
 Precedence, lowest first: `/etc/paper-handler/config.toml` →
@@ -428,6 +444,7 @@ nix/opencode-module.nix  one-import opencode registration (CLI + MCP, optional r
 nix/checks.nix     nix flake check (MCP protocol + researcher handoff + render)
 src/paper_handler/ CLI, document core, and MCP server
   documents.py     outline, section edits, citations, lint, readability
+  export.py        plain Markdown mirror, banner/hash and stale detection
   research.py      read and attach a researcher-python handoff bundle
   templates/       typst-article, latex-article, research-article, literature-review
   mcp/registry.py  tool decorator + discovery

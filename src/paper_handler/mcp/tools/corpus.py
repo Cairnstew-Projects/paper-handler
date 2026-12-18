@@ -6,6 +6,7 @@ from typing import Any
 
 from paper_handler import config as config_mod
 from paper_handler import documents, project, toolchain
+from paper_handler import export as export_mod
 from paper_handler.mcp.context import (
     ToolError,
     bool_arg,
@@ -32,25 +33,32 @@ from paper_handler.scaffold import ScaffoldError, list_templates, scaffold
 def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     papers = project.discover(current.corpus)
+    entries: list[dict[str, Any]] = []
+    for item in papers:
+        entry: dict[str, Any] = {
+            "name": item.name,
+            "title": item.title,
+            "status": item.status,
+            "engine": item.engine,
+            "rendered": item.render_state,
+            "pdf": rel(item.pdf, current),
+            "pdf_mtime": item.pdf_mtime,
+            "source_mtime": item.source_mtime,
+            "words": documents.word_components(
+                item.entry.read_text(encoding="utf-8", errors="replace")
+            )["body"],
+        }
+        export_to = export_mod.export_target(current.config, item)
+        if export_to is not None:
+            entry["export"] = export_mod.export_state(
+                item, export_to, source=export_mod.source_label(item, current.root)
+            )
+            entry["export_path"] = rel(export_to, current)
+        entries.append(entry)
     result: dict[str, Any] = {
         "corpus": str(current.corpus),
         "count": len(papers),
-        "papers": [
-            {
-                "name": item.name,
-                "title": item.title,
-                "status": item.status,
-                "engine": item.engine,
-                "rendered": item.render_state,
-                "pdf": rel(item.pdf, current),
-                "pdf_mtime": item.pdf_mtime,
-                "source_mtime": item.source_mtime,
-                "words": documents.word_components(
-                    item.entry.read_text(encoding="utf-8", errors="replace")
-                )["body"],
-            }
-            for item in papers
-        ],
+        "papers": entries,
     }
     if not papers:
         result["hint"] = empty_corpus_hint(current)

@@ -7,6 +7,7 @@ Command layout:
 * ``new``               scaffold a paper from a template
 * ``render``            render one paper, or the whole corpus
 * ``list``              what is in the corpus, and what has been rendered
+* ``export``            write or check a plain Markdown copy of a paper
 * ``meta get|set``      read or edit a paper's YAML front matter
 * ``templates list|add``  built-in / corpus templates, and Quarto journal ones
 * ``bib init|check``    start and sanity-check a references.bib
@@ -22,6 +23,7 @@ import click
 
 from paper_handler import __version__, documents, project, toolchain
 from paper_handler import bib as bib_mod
+from paper_handler import export as export_mod
 from paper_handler import research as research_mod
 from paper_handler.config import (
     ENGINES,
@@ -342,6 +344,83 @@ def list_papers(ctx: click.Context, as_json: bool) -> None:
     click.echo(template_.format(*headers))
     for row in rows:
         click.echo(template_.format(*row))
+
+
+# ── export ──────────────────────────────────────────────────────────────────
+
+
+def _corpus_paper(config: Config, target: Path | None) -> project.Paper:
+    papers_dir = resolve_papers_dir(config)
+    if target is None:
+        cwd_entry = find_entry(Path.cwd())
+        if cwd_entry is None:
+            raise click.ClickException("pass a paper name or path to export")
+        try:
+            return project.locate(cwd_entry, papers_dir)
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+    raw = Path(target).expanduser()
+    candidates = [raw]
+    if not raw.is_absolute():
+        candidates.extend([Path.cwd() / raw, papers_dir / raw])
+    for candidate in candidates:
+        if candidate.exists():
+            try:
+                return project.locate(candidate, papers_dir)
+            except ValueError:
+                continue
+    raise click.ClickException(f"{target}: no such paper in {papers_dir}")
+
+
+@cli.command("export")
+@click.argument("target", required=False, type=click.Path(path_type=Path))
+@click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["md"]),
+    default="md",
+    show_default=True,
+    help="Export format.",
+)
+@click.option(
+    "--out",
+    type=click.Path(path_type=Path, dir_okay=False),
+    default=None,
+    help="Output path (defaults to export_md in paper-handler.toml).",
+)
+@click.option(
+    "--check",
+    is_flag=True,
+    help="Report whether the export is current; exit 1 when stale or missing.",
+)
+@click.pass_context
+def export(
+    ctx: click.Context,
+    target: Path | None,
+    fmt: str,
+    out: Path | None,
+    check: bool,
+) -> None:
+    """Export a paper to plain Markdown, or check an existing export."""
+    config = _config(ctx)
+    item = _corpus_paper(config, target)
+    destination = (
+        Path(out).expanduser()
+        if out is not None
+        else export_mod.export_target(config, item)
+    )
+    if destination is None:
+        raise click.ClickException("pass --out or set export_md in paper-handler.toml")
+    root = config.source.parent if config.source is not None else resolve_papers_dir(config).parent
+    source = export_mod.source_label(item, root)
+    if check:
+        state = export_mod.export_state(item, destination, source=source)
+        click.echo(f"{destination}: {state}")
+        if state != "current":
+            raise SystemExit(1)
+        return
+    written = export_mod.write_export(item, destination, source=source)
+    click.echo(f"exported {destination} (sha256 {written['sha256'][:12]})")
 
 
 # ── outline ─────────────────────────────────────────────────────────────────

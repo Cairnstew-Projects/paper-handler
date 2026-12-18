@@ -512,3 +512,34 @@ def test_new_coursework_report_sets_front_matter(corpus: Path) -> None:
     assert meta["module"] == "Ethics"
     assert meta["coursework"] == "CW1"
     assert meta["word-limit"] == 1500
+
+
+def test_paper_export_and_paper_list_staleness(corpus: Path, make_paper) -> None:
+    directory = make_paper("alpha", title="Alpha")
+    config_path = corpus / "paper-handler.toml"
+    config_path.write_text(
+        config_path.read_text(encoding="utf-8") + 'export_md = "exports/{name}.md"\n',
+        encoding="utf-8",
+    )
+
+    exported = payload(call("paper_export", {"name": "alpha", "format": "md"}))
+    assert exported["ok"] is True
+    assert exported["path"] == "exports/alpha.md"
+    target = corpus / "exports" / "alpha.md"
+    assert target.is_file()
+    assert "GENERATED from" in target.read_text(encoding="utf-8")
+
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["export"] == "current"
+    assert listed["export_path"] == "exports/alpha.md"
+
+    checked = payload(call("paper_export", {"name": "alpha", "check": True}))
+    assert checked["state"] == "current"
+
+    entry = directory / "index.qmd"
+    entry.write_text(entry.read_text(encoding="utf-8") + "\nChanged.\n", encoding="utf-8")
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["export"] == "stale"
+    checked = payload(call("paper_export", {"name": "alpha", "check": True}))
+    assert checked["ok"] is False
+    assert checked["state"] == "stale"

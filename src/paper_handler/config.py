@@ -44,7 +44,7 @@ ENV_PAPERS_DIR = "PAPER_HANDLER_PAPERS_DIR"
 ENV_TEMPLATES_DIR = "PAPER_HANDLER_TEMPLATES_DIR"
 ENV_CONFIG = "PAPER_HANDLER_CONFIG"
 
-_PATH_KEYS = ("papers_dir", "templates_dir")
+_PATH_KEYS = ("papers_dir", "templates_dir", "export_md")
 _STRING_KEYS = ("engine",)
 
 
@@ -59,6 +59,8 @@ class Config:
     engine: str = DEFAULT_ENGINE
     papers_dir: Path | None = None
     templates_dir: Path | None = None
+    #: Optional Markdown export target (may contain ``{name}``).
+    export_md: Path | None = None
     #: The file the deepest file layer came from, for diagnostics.
     source: Path | None = None
 
