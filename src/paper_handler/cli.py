@@ -243,7 +243,10 @@ def render(
         except (RenderError, ToolchainError) as exc:
             raise click.ClickException(str(exc)) from exc
         for paper in report.succeeded:
-            click.echo(f"  ok    {paper.name}  ->  {paper.pdf.name}")
+            click.echo(
+                f"  ok    {paper.name}  ->  {paper.pdf.name}"
+                + (f"  ({paper.pdf_mtime})" if paper.pdf_mtime else "")
+            )
         for paper in report.failed:
             click.echo(f"  FAIL  {paper.name}", err=True)
         if not report.ok:
@@ -287,9 +290,11 @@ def list_papers(ctx: click.Context, as_json: bool) -> None:
                         "title": p.title,
                         "engine": p.engine,
                         "status": p.status,
-                        "rendered": p.rendered,
+                        "rendered": p.render_state,
                         "entry": str(p.entry),
                         "pdf": str(p.pdf),
+                        "pdf_mtime": p.pdf_mtime,
+                        "source_mtime": p.source_mtime,
                     }
                     for p in papers
                 ],
@@ -304,7 +309,7 @@ def list_papers(ctx: click.Context, as_json: bool) -> None:
         return
 
     rows = [
-        (p.name, p.status, p.engine, "yes" if p.rendered else "no", p.title) for p in papers
+        (p.name, p.status, p.engine, p.render_state, p.title) for p in papers
     ]
     headers = ("NAME", "STATUS", "ENGINE", "RENDERED", "TITLE")
     # Every column but TITLE is padded; the title is the last thing on the line

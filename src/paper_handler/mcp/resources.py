@@ -86,7 +86,7 @@ def read(uri: str) -> dict[str, Any]:
                     "title": paper.title,
                     "status": paper.status,
                     "engine": paper.engine,
-                    "rendered": paper.rendered,
+                    "rendered": paper.render_state,
                 }
                 for paper in papers
             ],

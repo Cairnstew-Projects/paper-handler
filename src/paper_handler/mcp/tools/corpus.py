@@ -40,7 +40,10 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
                 "title": item.title,
                 "status": item.status,
                 "engine": item.engine,
-                "rendered": item.rendered,
+                "rendered": item.render_state,
+                "pdf": rel(item.pdf, current),
+                "pdf_mtime": item.pdf_mtime,
+                "source_mtime": item.source_mtime,
                 "words": documents.word_components(
                     item.entry.read_text(encoding="utf-8", errors="replace")
                 )["body"],

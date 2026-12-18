@@ -413,3 +413,49 @@ def test_paper_list_hints_at_subdirectory_corpus(tmp_path: Path, monkeypatch) ->
     )
     assert opened["ok"] is True
     assert opened["count"] == 1
+
+
+def test_paper_list_reports_render_state_and_mtimes(
+    make_paper, corpus: Path, monkeypatch
+) -> None:
+    import os
+
+    directory = make_paper("alpha")
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["rendered"] == "never"
+    assert listed["pdf"].endswith("papers/alpha/index.pdf")
+    assert listed["pdf_mtime"] is None
+
+    entry = directory / "index.qmd"
+    pdf = directory / "index.pdf"
+    pdf.write_bytes(b"%PDF")
+    newer = entry.stat().st_mtime + 30
+    os.utime(pdf, (newer, newer))
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["rendered"] == "current"
+    assert listed["pdf_mtime"] is not None
+
+    older = entry.stat().st_mtime - 30
+    os.utime(pdf, (older, older))
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["rendered"] == "stale"
+
+
+def test_paper_render_receipt_repeats_output_mtime(
+    make_paper, corpus: Path, monkeypatch
+) -> None:
+    from paper_handler.mcp.tools import build
+
+    directory = make_paper("alpha")
+    pdf = directory / "index.pdf"
+
+    def fake_render(item, *, engine, extra_args=()):
+        pdf.write_bytes(b"%PDF")
+        return 0, "", ""
+
+    monkeypatch.setattr(build, "render_captured", fake_render)
+    data = payload(call("paper_render", {"name": "alpha"}))
+    assert data["ok"] is True
+    assert data["pdf"] == "papers/alpha/index.pdf"
+    assert data["pdf_mtime"] is not None
+    assert data["source_mtime"] is not None

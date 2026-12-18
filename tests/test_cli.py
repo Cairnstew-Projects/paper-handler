@@ -92,7 +92,7 @@ def test_new_then_list(runner: CliRunner, corpus: Path) -> None:
     assert listed.exit_code == 0
     assert "graph-nets" in listed.output
     assert "Graph Networks" in listed.output
-    assert "no" in listed.output  # not yet rendered
+    assert "never" in listed.output  # not yet rendered
 
 
 def test_list_json(make_paper, runner: CliRunner, corpus: Path) -> None:
@@ -106,9 +106,11 @@ def test_list_json(make_paper, runner: CliRunner, corpus: Path) -> None:
             "title": "Alpha Paper",
             "engine": "typst",
             "status": "submitted",
-            "rendered": False,
+            "rendered": "never",
             "entry": str(corpus / "papers" / "alpha" / "index.qmd"),
             "pdf": str(corpus / "papers" / "alpha" / "index.pdf"),
+            "pdf_mtime": None,
+            "source_mtime": payload[0]["source_mtime"],
         }
     ]
 

@@ -9,6 +9,7 @@ corpus root is also recognised, so a scratch draft does not need a directory.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +74,24 @@ FORMAT_TO_ENGINE = {"typst": "typst", "pdf": "latex"}
 ENGINE_TO_FORMAT = {"typst": "typst", "latex": "pdf", "both": "typst"}
 
 
+def _mtime(path: Path) -> float | None:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
+
+
+def _iso_mtime(path: Path) -> str | None:
+    stamp = _mtime(path)
+    if stamp is None:
+        return None
+    return (
+        datetime.fromtimestamp(stamp, tz=UTC)
+        .isoformat(timespec="minutes")
+        .replace("+00:00", "Z")
+    )
+
+
 @dataclass(frozen=True)
 class Paper:
     """One paper discovered in the corpus."""
@@ -90,8 +109,35 @@ class Paper:
         return self.entry.with_suffix(".pdf")
 
     @property
-    def rendered(self) -> bool:
-        return self.pdf.is_file()
+    def pdf_mtime(self) -> str | None:
+        """Output PDF mtime in UTC, or ``None`` when it does not exist."""
+        return _iso_mtime(self.pdf)
+
+    @property
+    def source_mtime(self) -> str | None:
+        """Entry document mtime in UTC, or ``None`` when it does not exist."""
+        return _iso_mtime(self.entry)
+
+    @property
+    def render_state(self) -> str:
+        """``current``, ``stale``, ``never`` or ``source-missing``.
+
+        A PDF is only current when it is at least as new as its entry source;
+        an orphan PDF whose entry disappeared is flagged rather than treated
+        as rendered.
+        """
+        pdf = _mtime(self.pdf)
+        if pdf is None:
+            return "never"
+        source = _mtime(self.entry)
+        if source is None:
+            return "source-missing"
+        return "current" if pdf >= source else "stale"
+
+    @property
+    def rendered(self) -> str:
+        """Backward-compatible alias for :attr:`render_state`."""
+        return self.render_state
 
     @property
     def front_matter(self) -> dict[str, Any]:
