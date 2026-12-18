@@ -459,3 +459,10 @@ def test_paper_render_receipt_repeats_output_mtime(
     assert data["pdf"] == "papers/alpha/index.pdf"
     assert data["pdf_mtime"] is not None
     assert data["source_mtime"] is not None
+
+
+def test_paper_doctor_includes_remediation_hint(monkeypatch, no_tools: Path) -> None:
+    data = payload(call("paper_doctor"))
+    assert data["ok"] is False
+    assert data["problem"] == "toolchain-missing"
+    assert "PAPER_HANDLER_TOOLCHAIN_DIR" in data["hint"]

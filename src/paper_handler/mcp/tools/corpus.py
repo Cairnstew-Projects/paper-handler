@@ -159,13 +159,18 @@ def paper_templates(_args: dict[str, Any]) -> dict[str, Any]:
 def paper_doctor(_args: dict[str, Any]) -> dict[str, Any]:
     report = toolchain.doctor_report()
     probes = [toolchain.Probe(**item) for item in report["probes"]]
-    return {
+    result: dict[str, Any] = {
         "ok": report["ok"],
         "present": [item.name for item in probes if item.found],
         "missing": [item.name for item in probes if not item.found],
         "versions": {item.name: item.detail for item in probes if item.found},
         "render": report["render"],
     }
+    if report.get("problem"):
+        result["problem"] = report["problem"]
+    if report.get("hint"):
+        result["hint"] = report["hint"]
+    return result
 
 
 @tool(

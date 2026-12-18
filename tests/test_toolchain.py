@@ -127,3 +127,29 @@ def test_doctor_runs_a_smoke_render(monkeypatch: pytest.MonkeyPatch) -> None:
         toolchain, "smoke_render", lambda: {"ok": True, "detail": "ok"}
     )
     assert toolchain.doctor_report()["ok"] is True
+
+
+def test_doctor_distinguishes_missing_toolchain_from_render_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    absent = toolchain.doctor_report(ABSENT)
+    assert absent["ok"] is False
+    assert absent["problem"] == "toolchain-missing"
+    assert "PAPER_HANDLER_TOOLCHAIN_DIR" in absent["hint"]
+    assert "restart" in absent["hint"]
+    assert "quarto" in absent["missing"]
+
+    monkeypatch.setattr(toolchain, "probe", lambda: PRESENT)
+    monkeypatch.setattr(
+        toolchain, "smoke_render", lambda: {"ok": False, "detail": "Aeson exception"}
+    )
+    broken = toolchain.doctor_report()
+    assert broken["problem"] == "render-failure"
+    assert "smoke render failed" in broken["hint"]
+    assert "PAPER_HANDLER_TOOLCHAIN_DIR" not in broken["hint"]
+
+    monkeypatch.setattr(
+        toolchain, "smoke_render", lambda: {"ok": True, "detail": "ok"}
+    )
+    healthy = toolchain.doctor_report()
+    assert "hint" not in healthy
