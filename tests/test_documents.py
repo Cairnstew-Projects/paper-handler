@@ -267,6 +267,39 @@ def test_replace_section_can_create_a_missing_heading(tmp_path: Path) -> None:
     assert text.index("## Method") < text.index("## Introduction")
 
 
+def test_bibliography_paths_follow_front_matter(tmp_path: Path) -> None:
+    entry = tmp_path / "index.qmd"
+    entry.write_text(
+        "---\ntitle: T\nbibliography: [refs/own.bib, references.bib]\n---\n\nBody.\n",
+        encoding="utf-8",
+    )
+    assert documents.bibliography_paths(entry) == [
+        tmp_path / "refs" / "own.bib",
+        tmp_path / "references.bib",
+    ]
+
+
+def test_bibliography_paths_fall_back_to_conventional_files(tmp_path: Path) -> None:
+    entry = tmp_path / "index.qmd"
+    entry.write_text("---\ntitle: T\n---\n\nBody.\n", encoding="utf-8")
+    assert documents.bibliography_paths(entry) == []
+
+    (tmp_path / "references.bib").write_text("", encoding="utf-8")
+    (tmp_path / "research").mkdir()
+    (tmp_path / "research" / "references.bib").write_text("", encoding="utf-8")
+    assert documents.bibliography_paths(entry) == [
+        tmp_path / "references.bib",
+        tmp_path / "research" / "references.bib",
+    ]
+
+
+def test_bibliography_paths_fall_back_on_invalid_yaml(tmp_path: Path) -> None:
+    entry = tmp_path / "index.qmd"
+    entry.write_text("---\ntitle: [unclosed\n---\n\nBody.\n", encoding="utf-8")
+    (tmp_path / "references.bib").write_text("", encoding="utf-8")
+    assert documents.bibliography_paths(entry) == [tmp_path / "references.bib"]
+
+
 def test_word_components_exclude_references_and_appendices() -> None:
     text = (
         "---\ntitle: T\nabstract: Four words in here.\n---\n\n"

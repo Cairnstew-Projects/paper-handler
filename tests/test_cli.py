@@ -244,6 +244,30 @@ def test_lint_undefined_citation_exits_one(
     assert "undefined-citation" in result.output
 
 
+def test_lint_and_bib_check_use_front_matter_bibliography(
+    make_paper, runner: CliRunner, corpus: Path, monkeypatch
+) -> None:
+    directory = make_paper("alpha", extra="Cite [@custom2024].\n")
+    refs = directory / "refs"
+    refs.mkdir()
+    (refs / "library.bib").write_text(
+        "@article{custom2024,\n  author = {A},\n  title = {T},\n  year = {2024},\n}\n",
+        encoding="utf-8",
+    )
+    meta = fm.read(directory / "index.qmd")
+    meta["bibliography"] = "refs/library.bib"
+    fm.write(directory / "index.qmd", meta)
+    monkeypatch.chdir(directory)
+
+    linted = runner.invoke(cli, ["lint"])
+    assert linted.exit_code == 0, output_of(linted)
+
+    checked = runner.invoke(cli, ["bib", "check"])
+    assert checked.exit_code == 0, output_of(checked)
+    assert "library.bib: ok (1 entries)" in checked.output
+    assert "references.bib" not in checked.output
+
+
 def test_meta_get_and_set(make_paper, runner: CliRunner, corpus: Path, monkeypatch) -> None:
     directory = make_paper("alpha", title="Alpha")
     monkeypatch.chdir(directory)

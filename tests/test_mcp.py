@@ -220,6 +220,31 @@ def test_lint_reports_counts_and_truncates(make_paper, corpus: Path) -> None:
     assert data["omitted"] >= 0
 
 
+def test_tools_use_front_matter_bibliography(make_paper, corpus: Path) -> None:
+    directory = make_paper("alpha", extra="Cite [@custom2024].\n")
+    refs = directory / "refs"
+    refs.mkdir()
+    (refs / "library.bib").write_text(
+        "@article{custom2024,\n  author = {A},\n  title = {T},\n  year = {2024},\n}\n",
+        encoding="utf-8",
+    )
+    meta = fm.read(directory / "index.qmd")
+    meta["bibliography"] = "refs/library.bib"
+    fm.write(directory / "index.qmd", meta)
+
+    context = payload(call("paper_context", {"name": "alpha", "budget": 4000}))
+    assert context["citations"]["unresolved"] == []
+    assert context["citations"]["defined_count"] == 1
+
+    linted = payload(call("paper_lint", {"name": "alpha"}))
+    assert not [issue for issue in linted["issues"] if issue["code"] == "undefined-citation"]
+
+    checked = payload(call("paper_bib_check", {"name": "alpha"}))
+    assert checked["ok"] is True
+    assert len(checked["files"]) == 1
+    assert checked["files"][0]["file"].endswith("refs/library.bib")
+
+
 def test_bib_check_and_init(make_paper, corpus: Path) -> None:
     directory = make_paper("alpha")
     check = payload(call("paper_bib_check", {"name": "alpha"}))

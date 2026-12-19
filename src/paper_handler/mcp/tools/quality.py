@@ -56,7 +56,7 @@ def paper_bib_check(args: dict[str, Any]) -> dict[str, Any]:
         targets = [Path(explicit).expanduser()]
     else:
         item = paper_or_single(str_arg(args, "name") or None, current)
-        targets = bib_paths(item) or [item.dir / "references.bib"]
+        targets = documents.bibliography_paths(item.entry) or [item.dir / "references.bib"]
 
     files: list[dict[str, Any]] = []
     problems: list[str] = []

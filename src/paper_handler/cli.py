@@ -351,14 +351,7 @@ def outline(target: Path | None, as_json: bool) -> None:
 def lint(target: Path | None, as_json: bool, max_issues: int) -> None:
     """Check a paper's structure, prose and citations."""
     entry = _current_entry(target)
-    bib_files = [
-        path
-        for path in (
-            entry.parent / "references.bib",
-            entry.parent / "research" / "references.bib",
-        )
-        if path.is_file()
-    ]
+    bib_files = [path for path in documents.bibliography_paths(entry) if path.is_file()]
     report = documents.lint(entry.read_text(encoding="utf-8"), bib_files)
     issues = report["issues"]
     report["issues"] = issues[:max_issues]
@@ -661,14 +654,7 @@ def bib_check(file: Path | None) -> None:
         targets = [file]
     else:
         entry = _current_entry(None)
-        targets = [
-            path
-            for path in (
-                entry.parent / "references.bib",
-                entry.parent / "research" / "references.bib",
-            )
-            if path.is_file()
-        ] or [entry.parent / "references.bib"]
+        targets = documents.bibliography_paths(entry) or [entry.parent / "references.bib"]
 
     failed = False
     for target in targets:

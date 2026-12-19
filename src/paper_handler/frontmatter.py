@@ -51,7 +51,10 @@ def parse(text: str) -> dict[str, Any]:
     if not block:
         return {}
     body = block.splitlines()[1:-1]
-    data = yaml.safe_load("\n".join(body))
+    try:
+        data = yaml.safe_load("\n".join(body))
+    except yaml.YAMLError as exc:
+        raise FrontMatterError(f"invalid YAML front matter: {exc}") from exc
     if data is None:
         return {}
     if not isinstance(data, dict):
