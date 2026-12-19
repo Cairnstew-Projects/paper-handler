@@ -131,12 +131,10 @@ def bib_path(paper_: Paper) -> Path | None:
 
 
 def bib_paths(paper_: Paper) -> list[Path]:
-    """Every bibliography a paper may cite: manual first, generated second."""
-    candidates = (
-        paper_.dir / "references.bib",
-        paper_.dir / "research" / "references.bib",
-    )
-    return [path for path in candidates if path.is_file()]
+    """Every existing bibliography the paper declares (or the conventional ones)."""
+    from paper_handler import documents
+
+    return [path for path in documents.bibliography_paths(paper_.entry) if path.is_file()]
 
 
 def compact(data: Any) -> str:

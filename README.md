@@ -125,7 +125,10 @@ $ pip install .
 
 Every render runs with the *paper's own directory* as the working directory,
 so `bibliography: references.bib` and relative `include` paths resolve the way
-you expect no matter where you invoked the CLI from.
+you expect no matter where you invoked the CLI from. `lint`, `bib check`, and
+their MCP equivalents resolve the front-matter `bibliography` value (one path
+or a list) against that directory too, falling back to `references.bib` and
+`research/references.bib` when no bibliography is declared.
 
 ### Toolchain overrides for a long-lived MCP server
 
