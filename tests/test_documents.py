@@ -293,6 +293,13 @@ def test_bibliography_paths_fall_back_to_conventional_files(tmp_path: Path) -> N
     ]
 
 
+def test_bibliography_paths_fall_back_on_invalid_yaml(tmp_path: Path) -> None:
+    entry = tmp_path / "index.qmd"
+    entry.write_text("---\ntitle: [unclosed\n---\n\nBody.\n", encoding="utf-8")
+    (tmp_path / "references.bib").write_text("", encoding="utf-8")
+    assert documents.bibliography_paths(entry) == [tmp_path / "references.bib"]
+
+
 def test_word_components_exclude_references_and_appendices() -> None:
     text = (
         "---\ntitle: T\nabstract: Four words in here.\n---\n\n"
