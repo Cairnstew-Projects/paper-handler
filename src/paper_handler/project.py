@@ -51,6 +51,7 @@ def init_corpus(
     """
     directory = Path(directory).resolve()
     relative_papers = Path(papers_dir_name)
+    corpus = directory / papers_dir_name
     if (
         not papers_dir_name
         or papers_dir_name in (".", "..")
@@ -61,6 +62,13 @@ def init_corpus(
             f"papers_dir_name must be a relative directory inside {directory}: "
             f"{papers_dir_name!r}"
         )
+    try:
+        corpus.resolve().relative_to(directory)
+    except ValueError as exc:
+        raise CorpusError(
+            f"papers_dir_name must be a relative directory inside {directory}: "
+            f"{papers_dir_name!r}"
+        ) from exc
     config_path = directory / PROJECT_FILE
     if config_path.exists() and not force:
         raise CorpusExistsError(f"{config_path} already exists (pass --force to overwrite)")
@@ -72,7 +80,6 @@ def init_corpus(
     if not quarto_yml.exists():
         quarto_yml.write_text(QUARTO_YML, encoding="utf-8")
 
-    corpus = directory / papers_dir_name
     corpus.mkdir(parents=True, exist_ok=True)
     return {
         "directory": str(directory),

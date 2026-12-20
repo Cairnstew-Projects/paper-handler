@@ -333,11 +333,12 @@ def test_prompts(make_paper, corpus: Path) -> None:
 
 
 def test_prompt_arguments_must_be_an_object() -> None:
-    response = server.handle(
-        rpc("prompts/get", {"name": "write_paper", "arguments": ["not", "an", "object"]})
-    )
-    assert response["error"]["code"] == -32602
-    assert "arguments must be an object" in response["error"]["message"]
+    for bad in (["not", "an", "object"], [], "", 0, False):
+        response = server.handle(
+            rpc("prompts/get", {"name": "write_paper", "arguments": bad})
+        )
+        assert response["error"]["code"] == -32602
+        assert "arguments must be an object" in response["error"]["message"]
 
 
 def test_bib_check_survives_unreadable_file(make_paper, corpus: Path) -> None:
@@ -346,6 +347,16 @@ def test_bib_check_survives_unreadable_file(make_paper, corpus: Path) -> None:
     checked = payload(call("paper_bib_check", {"name": "alpha"}))
     assert checked["ok"] is False
     assert checked["entries"] == 0
+
+
+def test_bib_check_missing_file_keeps_short_problems(make_paper, corpus: Path) -> None:
+    directory = make_paper("alpha")
+    (directory / "references.bib").unlink()
+    checked = payload(call("paper_bib_check", {"name": "alpha"}))
+    assert checked["ok"] is False
+    assert checked["entries"] == 0
+    assert checked["files"][0]["problems"] == ["no such file"]
+    assert checked["problems"] == ["papers/alpha/references.bib: no such file"]
 
 
 def test_run_reports_parse_errors_and_keeps_going() -> None:

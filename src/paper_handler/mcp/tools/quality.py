@@ -62,6 +62,12 @@ def paper_bib_check(args: dict[str, Any]) -> dict[str, Any]:
     problems: list[str] = []
     entries = 0
     for target in targets:
+        if not target.is_file():
+            files.append(
+                {"file": rel(target, current), "entries": 0, "problems": ["no such file"]}
+            )
+            problems.append(f"{rel(target, current)}: no such file")
+            continue
         count, found = bib_mod.inspect(target)
         entries += count
         files.append(

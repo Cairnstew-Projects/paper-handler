@@ -256,6 +256,13 @@ def test_insert_section_rejects_invalid_level_and_empty_heading() -> None:
         documents.insert_section("## Introduction\n\nBody.\n", "  ", "x")
 
 
+def test_edit_file_insert_rejects_zero_level(tmp_path: Path) -> None:
+    path = tmp_path / "paper.qmd"
+    path.write_text("## Introduction\n\nBody.\n", encoding="utf-8")
+    with pytest.raises(documents.DocumentError, match="heading level"):
+        documents.edit_file(path, "New", "x", mode="insert", level=0)
+
+
 def test_insert_section_accepts_an_empty_anchor_for_the_start() -> None:
     text = "---\ntitle: T\n---\n\n## Introduction\n\nBody.\n"
     updated = documents.insert_section(

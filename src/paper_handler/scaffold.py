@@ -148,7 +148,7 @@ def scaffold(
 
     corpus = resolve_papers_dir(config, papers_dir)
     target = corpus / name
-    if target.exists() and not force:
+    if (target.exists() or target.is_symlink()) and not force:
         raise ScaffoldError(f"{target} already exists (pass --force to overwrite)")
 
     target.parent.mkdir(parents=True, exist_ok=True)

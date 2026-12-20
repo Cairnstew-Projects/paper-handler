@@ -143,7 +143,7 @@ def _bundle_root(path: Path) -> Path:
             return path
         nested = path / "handoff"
         if (nested / "handoff.json").is_file():
-            return nested
+            return nested.resolve()
     raise ResearchError(
         f"{path}: no handoff.json (run `researcher-python handoff <workspace> --out <dir>`)"
     )
@@ -151,7 +151,9 @@ def _bundle_root(path: Path) -> Path:
 
 def _bundle_file(root: Path, files: dict[str, Any], name: str, fallback: str) -> Path:
     """Resolve a manifest-declared file and keep it inside the bundle root."""
-    raw = files.get(name) or fallback
+    raw = files.get(name)
+    if raw is None or raw == "":
+        raw = fallback
     if not isinstance(raw, str):
         raise ResearchError(f"{root}: bundle file {name!r} must be a relative path string")
     relative = Path(raw)
@@ -189,7 +191,9 @@ def load_handoff(path: str | Path) -> Handoff:
             f"({HANDOFF_SCHEMA_VERSION}); upgrade paper-handler"
         )
 
-    files = manifest.get("files") or {}
+    files = manifest.get("files")
+    if files is None:
+        files = {}
     if not isinstance(files, dict):
         raise ResearchError(f"{manifest_path}: 'files' must be an object")
 
@@ -226,7 +230,9 @@ def load_handoff(path: str | Path) -> Handoff:
     if not isinstance(citation_map, dict):
         raise ResearchError(f"{map_path}: expected a JSON object")
 
-    raw_entries = citation_map.get("entries") or []
+    raw_entries = citation_map.get("entries")
+    if raw_entries is None:
+        raw_entries = []
     if not isinstance(raw_entries, list):
         raise ResearchError(f"{map_path}: 'entries' must be a list")
     entries: list[CitationEntry] = []
@@ -245,7 +251,9 @@ def load_handoff(path: str | Path) -> Handoff:
         )
 
     def mapping(key: str) -> dict[str, str]:
-        raw = citation_map.get(key) or {}
+        raw = citation_map.get(key)
+        if raw is None:
+            raw = {}
         if not isinstance(raw, dict):
             raise ResearchError(f"{map_path}: {key!r} must be an object")
         return {str(k): str(v) for k, v in raw.items()}

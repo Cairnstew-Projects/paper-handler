@@ -123,6 +123,17 @@ def test_refuses_existing_without_force(corpus: Path) -> None:
     scaffold("dup", config, force=True, today="2026-01-01")
 
 
+def test_refuses_dangling_symlink_without_force(corpus: Path) -> None:
+    from paper_handler.scaffold import ScaffoldError
+
+    target = corpus / "papers" / "dangling"
+    target.symlink_to(corpus / "does-not-exist")
+    config = Config(papers_dir=corpus / "papers")
+    with pytest.raises(ScaffoldError, match="already exists"):
+        scaffold("dangling", config, today="2026-01-01")
+    assert target.is_symlink()
+
+
 def test_rejects_unknown_engine(corpus: Path) -> None:
     from paper_handler.scaffold import ScaffoldError
 

@@ -63,6 +63,14 @@ def test_bundle_files_cannot_escape_the_handoff(tmp_path: Path) -> None:
         research_mod.load_handoff(bundle)
 
 
+def test_load_handoff_accepts_symlinked_workspace_handoff(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "handoff").symlink_to(FIXTURE, target_is_directory=True)
+    handoff = research_mod.load_handoff(workspace)
+    assert handoff.root == FIXTURE.resolve()
+
+
 def test_attach_wires_two_bibliographies(make_paper, corpus: Path) -> None:
     paper = make_paper("alpha")
     handoff = research_mod.load_handoff(FIXTURE)

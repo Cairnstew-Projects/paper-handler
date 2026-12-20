@@ -92,6 +92,16 @@ def test_init_corpus_rejects_escaping_papers_dir(tmp_path: Path) -> None:
             project.init_corpus(tmp_path / "corpus", papers_dir_name=name)
 
 
+def test_init_corpus_rejects_symlinked_papers_dir_outside(tmp_path: Path) -> None:
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (corpus / "papers").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(project.CorpusError, match="papers_dir_name"):
+        project.init_corpus(corpus, papers_dir_name="papers")
+
+
 def test_locate_rejects_path_outside_corpus(make_paper, corpus: Path) -> None:
     make_paper("inside")
     outside = corpus / "elsewhere"
