@@ -100,7 +100,7 @@ def paper_new(args: dict[str, Any]) -> dict[str, Any]:
 def paper_init(args: dict[str, Any]) -> dict[str, Any]:
     from pathlib import Path
 
-    from paper_handler.project import CorpusExistsError, init_corpus
+    from paper_handler.project import CorpusError, init_corpus
 
     try:
         created = init_corpus(
@@ -109,7 +109,7 @@ def paper_init(args: dict[str, Any]) -> dict[str, Any]:
             papers_dir_name=str_arg(args, "papers_dir", default="papers"),
             force=bool_arg(args, "force"),
         )
-    except (CorpusExistsError, OSError) as exc:
+    except (CorpusError, OSError) as exc:
         raise ToolError(str(exc)) from exc
     # Make the corpus just created the session corpus: without this, the next
     # tool falls back to cwd-relative discovery and writes into the wrong tree.
@@ -218,18 +218,13 @@ def paper_meta_get(args: dict[str, Any]) -> dict[str, Any]:
     ),
 )
 def paper_meta_set(args: dict[str, Any]) -> dict[str, Any]:
-    import yaml
-
     from paper_handler import frontmatter
 
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
     key = str_arg(args, "key", required=True)
     value = str_arg(args, "value", required=True)
-    try:
-        parsed: Any = yaml.safe_load(value)
-    except yaml.YAMLError:
-        parsed = value
+    parsed = frontmatter.parse_value(value)
     meta = frontmatter.read(item.entry)
     meta[key] = parsed
     frontmatter.write(item.entry, meta)

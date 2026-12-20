@@ -48,6 +48,19 @@ def keys(path: Path) -> list[str]:
     return _ENTRY.findall(Path(path).read_text(encoding="utf-8"))
 
 
+def inspect(path: Path) -> tuple[int, list[str]]:
+    """Return ``(entry_count, problems)`` for *path* without raising on bad input."""
+    path = Path(path)
+    if not path.is_file():
+        return 0, [f"{path}: no such file"]
+    problems = check(path)
+    try:
+        count = len(keys(path))
+    except (OSError, UnicodeDecodeError):
+        count = 0
+    return count, problems
+
+
 def check(path: Path) -> list[str]:
     """Return a list of problems; an empty list means the file looks usable."""
     path = Path(path)

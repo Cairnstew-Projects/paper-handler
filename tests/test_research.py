@@ -50,6 +50,19 @@ def test_newer_schema_is_rejected(tmp_path: Path) -> None:
         research_mod.load_handoff(bundle)
 
 
+def test_bundle_files_cannot_escape_the_handoff(tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    outside = tmp_path / "outside.json"
+    outside.write_text('{"papers": []}', encoding='utf-8')
+    manifest = json.loads((bundle / "handoff.json").read_text())
+    manifest["files"]["papers"] = "../outside.json"
+    (bundle / "handoff.json").write_text(json.dumps(manifest))
+
+    with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
+        research_mod.load_handoff(bundle)
+
+
 def test_attach_wires_two_bibliographies(make_paper, corpus: Path) -> None:
     paper = make_paper("alpha")
     handoff = research_mod.load_handoff(FIXTURE)

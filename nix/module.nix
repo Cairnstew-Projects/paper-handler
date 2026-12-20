@@ -48,22 +48,7 @@ let
       ;
   };
 
-  # ── TOML rendering ────────────────────────────────────────────────────────
-  # Hand-rolled rather than `pkgs.formats` (which has no `toml` generator) and
-  # deliberately flat: every key the CLI reads is a top-level scalar or a list
-  # of strings, and `_apply_layer` ignores unknown keys anyway.
-  tomlEscape = s: builtins.replaceStrings [ "\\" ''"'' "\n" "\t" ] [ "\\\\" ''\"'' "\\n" "\\t" ] (toString s);
-
-  tomlValue =
-    v:
-    if builtins.isBool v then
-      (if v then "true" else "false")
-    else if builtins.isInt v || builtins.isFloat v then
-      toString v
-    else if builtins.isList v then
-      "[${builtins.concatStringsSep ", " (map (e: ''"${tomlEscape e}"'') v)}]"
-    else
-      ''"${tomlEscape v}"'';
+  toml = import ./toml.nix { inherit lib; };
 
   # Explicit module options win over `extraConfig`, so a consumer cannot
   # accidentally contradict `engine`/`papersDir` in two places.
@@ -75,11 +60,7 @@ let
     // lib.optionalAttrs (cfg.papersDir != null) { papers_dir = cfg.papersDir; }
     // lib.optionalAttrs (cfg.templatesDir != null) { templates_dir = cfg.templatesDir; };
 
-  configText =
-    let
-      names = lib.attrNames configAttrs;
-    in
-    lib.concatMapStrings (name: "${name} = ${tomlValue configAttrs.${name}}\n") names;
+  configText = toml.encode configAttrs;
 
   # ── Packages ──────────────────────────────────────────────────────────────
   package =

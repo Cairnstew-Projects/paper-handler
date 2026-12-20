@@ -136,6 +136,10 @@ def scaffold(
         )
 
     chosen_engine = engine or config.engine
+    if chosen_engine not in DEFAULT_TEMPLATE:
+        raise ScaffoldError(
+            f"engine must be one of {', '.join(DEFAULT_TEMPLATE)}; got {chosen_engine!r}"
+        )
     template_name = template or DEFAULT_TEMPLATE[chosen_engine]
     resolved_templates = config.effective_templates_dir
     source = get_template(template_name, resolved_templates)
@@ -148,8 +152,11 @@ def scaffold(
         raise ScaffoldError(f"{target} already exists (pass --force to overwrite)")
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists():
-        shutil.rmtree(target)
+    if target.exists() or target.is_symlink():
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
     shutil.copytree(source.path, target, ignore=IGNORE)
     _make_writable(target)
 

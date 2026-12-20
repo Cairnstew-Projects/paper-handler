@@ -87,17 +87,32 @@ class Handoff:
 
     @property
     def labels(self) -> list[str]:
-        raw = self.manifest.get("labels") or []
-        return [str(item) for item in raw]
+        raw = self.manifest.get("labels")
+        return [str(item) for item in raw] if isinstance(raw, list) else []
 
     @property
     def counts(self) -> dict[str, int]:
-        raw = self.manifest.get("counts") or {}
-        return {str(key): int(value) for key, value in raw.items()}
+        raw = self.manifest.get("counts")
+        if not isinstance(raw, dict):
+            return {}
+        counts: dict[str, int] = {}
+        for key, value in raw.items():
+            if isinstance(value, bool):
+                continue
+            try:
+                counts[str(key)] = int(value)
+            except (TypeError, ValueError):
+                continue
+        return counts
+
+    @property
+    def screening(self) -> dict[str, Any]:
+        raw = self.manifest.get("screening")
+        return dict(raw) if isinstance(raw, dict) else {}
 
     @property
     def screening_ready(self) -> bool:
-        return bool((self.manifest.get("screening") or {}).get("ready"))
+        return bool(self.screening.get("ready"))
 
     @property
     def included(self) -> int:
@@ -134,6 +149,24 @@ def _bundle_root(path: Path) -> Path:
     )
 
 
+def _bundle_file(root: Path, files: dict[str, Any], name: str, fallback: str) -> Path:
+    """Resolve a manifest-declared file and keep it inside the bundle root."""
+    raw = files.get(name) or fallback
+    if not isinstance(raw, str):
+        raise ResearchError(f"{root}: bundle file {name!r} must be a relative path string")
+    relative = Path(raw)
+    if relative.is_absolute():
+        raise ResearchError(f"{root}: bundle file {name!r} must be relative, got {raw!r}")
+    resolved = (root / relative).resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError as exc:
+        raise ResearchError(
+            f"{root}: bundle file {name!r} escapes the bundle: {raw!r}"
+        ) from exc
+    return resolved
+
+
 def load_handoff(path: str | Path) -> Handoff:
     """Read and validate a handoff bundle."""
     root = _bundle_root(Path(path))
@@ -161,8 +194,7 @@ def load_handoff(path: str | Path) -> Handoff:
         raise ResearchError(f"{manifest_path}: 'files' must be an object")
 
     def file_for(name: str, fallback: str) -> Path:
-        relative = files.get(name) or fallback
-        return root / str(relative)
+        return _bundle_file(root, files, name, fallback)
 
     papers_path = file_for("papers", "papers.json")
     map_path = file_for("citation_map", "citation-map.json")
@@ -194,27 +226,32 @@ def load_handoff(path: str | Path) -> Handoff:
     if not isinstance(citation_map, dict):
         raise ResearchError(f"{map_path}: expected a JSON object")
 
+    raw_entries = citation_map.get("entries") or []
+    if not isinstance(raw_entries, list):
+        raise ResearchError(f"{map_path}: 'entries' must be a list")
     entries: list[CitationEntry] = []
-    for raw in citation_map.get("entries") or []:
+    for raw in raw_entries:
         if not isinstance(raw, dict) or not raw.get("key"):
             continue
+        year = raw.get("year")
         entries.append(
             CitationEntry(
                 identifier=str(raw.get("id") or ""),
                 title=str(raw.get("title") or ""),
                 key=str(raw["key"]),
-                year=raw.get("year") if isinstance(raw.get("year"), int) else None,
+                year=year if isinstance(year, int) and not isinstance(year, bool) else None,
                 label=str(raw.get("label") or ""),
             )
         )
-    by_id = {
-        str(key): str(value)
-        for key, value in (citation_map.get("by_id") or {}).items()
-    }
-    by_title = {
-        str(key): str(value)
-        for key, value in (citation_map.get("by_title") or {}).items()
-    }
+
+    def mapping(key: str) -> dict[str, str]:
+        raw = citation_map.get(key) or {}
+        if not isinstance(raw, dict):
+            raise ResearchError(f"{map_path}: {key!r} must be an object")
+        return {str(k): str(v) for k, v in raw.items()}
+
+    by_id = mapping("by_id")
+    by_title = mapping("by_title")
 
     return Handoff(
         root=root,
@@ -258,8 +295,8 @@ def brief(
         "labels": handoff.labels,
         "counts": handoff.counts,
         "screening": {
+            **handoff.screening,
             "ready": handoff.screening_ready,
-            **(handoff.manifest.get("screening") or {}),
         },
         "included": handoff.included,
         "papers": [
@@ -318,6 +355,16 @@ The author's own bibliography remains `../references.bib`.
 """
 
 
+def _paper_entry(paper_dir: Path) -> Path:
+    """Find a paper's entry document, matching the CLI's index/main convention."""
+    entry = paper_dir / "index.qmd"
+    if not entry.is_file():
+        entry = paper_dir / "main.qmd"
+    if not entry.is_file():
+        raise ResearchError(f"{paper_dir}: no index.qmd or main.qmd found")
+    return entry
+
+
 def attach_to_paper(paper_dir: Path, handoff: Handoff) -> dict[str, Any]:
     """Copy a bundle into ``<paper>/research/`` and wire the bibliographies.
 
@@ -325,11 +372,7 @@ def attach_to_paper(paper_dir: Path, handoff: Handoff) -> dict[str, Any]:
     replaced, so re-import/sync is idempotent.
     """
     paper_dir = Path(paper_dir)
-    entry = paper_dir / "index.qmd"
-    if not entry.is_file():
-        entry = paper_dir / "main.qmd"
-    if not entry.is_file():
-        raise ResearchError(f"{paper_dir}: no index.qmd or main.qmd found")
+    entry = _paper_entry(paper_dir)
 
     target = research_root(paper_dir)
     target.mkdir(parents=True, exist_ok=True)
@@ -337,7 +380,14 @@ def attach_to_paper(paper_dir: Path, handoff: Handoff) -> dict[str, Any]:
     for name in BUNDLE_FILES:
         source = handoff.root / name
         if source.is_file():
-            shutil.copyfile(source, target / name)
+            resolved = source.resolve()
+            try:
+                resolved.relative_to(handoff.root)
+            except ValueError as exc:
+                raise ResearchError(
+                    f"{handoff.root}: bundle file {name!r} escapes the bundle"
+                ) from exc
+            shutil.copyfile(resolved, target / name)
             copied.append(name)
     (target / "README.md").write_text(_readme(handoff), encoding="utf-8")
     if "README.md" not in copied:
@@ -386,11 +436,7 @@ def append_prisma(
             f"{paper_dir}: research/prisma.md is missing (re-run the handoff with PRISMA)"
         )
 
-    entry = paper_dir / "index.qmd"
-    if not entry.is_file():
-        entry = paper_dir / "main.qmd"
-    if not entry.is_file():
-        raise ResearchError(f"{paper_dir}: no index.qmd or main.qmd found")
+    entry = _paper_entry(paper_dir)
 
     text = entry.read_text(encoding="utf-8")
     include = "{{< include research/prisma.md >}}"

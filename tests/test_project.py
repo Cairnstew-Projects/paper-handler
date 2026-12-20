@@ -86,6 +86,12 @@ def test_pdf_property_follows_entry(tmp_path: Path) -> None:
     assert paper.rendered is False
 
 
+def test_init_corpus_rejects_escaping_papers_dir(tmp_path: Path) -> None:
+    for name in ("../escape", "/tmp/absolute", "", ".", "nested/../../escape"):
+        with pytest.raises(project.CorpusError, match="papers_dir_name"):
+            project.init_corpus(tmp_path / "corpus", papers_dir_name=name)
+
+
 def test_locate_rejects_path_outside_corpus(make_paper, corpus: Path) -> None:
     make_paper("inside")
     outside = corpus / "elsewhere"

@@ -248,6 +248,14 @@ def test_insert_section_can_go_before_the_first_section() -> None:
     assert updated.index("title: T") < updated.index("## Declaration")
 
 
+def test_insert_section_rejects_invalid_level_and_empty_heading() -> None:
+    for level in (0, 7, True):
+        with pytest.raises(documents.DocumentError, match="heading level"):
+            documents.insert_section("## Introduction\n\nBody.\n", "New", "x", level=level)
+    with pytest.raises(documents.DocumentError, match="heading must not be empty"):
+        documents.insert_section("## Introduction\n\nBody.\n", "  ", "x")
+
+
 def test_insert_section_accepts_an_empty_anchor_for_the_start() -> None:
     text = "---\ntitle: T\n---\n\n## Introduction\n\nBody.\n"
     updated = documents.insert_section(

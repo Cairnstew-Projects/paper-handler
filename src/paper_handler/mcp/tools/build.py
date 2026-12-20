@@ -28,6 +28,14 @@ def _tail(text: str, limit: int = 2000) -> str:
     return text[-limit:] if len(text) > limit else text
 
 
+def _render_failure(output: str, limit: int) -> dict[str, Any]:
+    detail: dict[str, Any] = {"stderr_tail": _tail(output, limit)}
+    hint = render_hint(output)
+    if hint:
+        detail["hint"] = hint
+    return detail
+
+
 @tool(
     "paper_render",
     "Render one paper (or the whole corpus with all=true) to PDF. Returns the output path, "
@@ -65,11 +73,7 @@ def paper_render(args: dict[str, Any]) -> dict[str, Any]:
             "bytes": item.pdf.stat().st_size if item.pdf.is_file() else 0,
         }
         if status != 0:
-            output = stderr or stdout
-            result["stderr_tail"] = _tail(output)
-            hint = render_hint(output)
-            if hint:
-                result["hint"] = hint
+            result.update(_render_failure(stderr or stdout, 2000))
         return result
 
     papers = project.discover(current.corpus)
@@ -90,11 +94,7 @@ def paper_render(args: dict[str, Any]) -> dict[str, Any]:
             rendered.append(item.name)
         else:
             output = stderr or stdout
-            entry: dict[str, Any] = {"paper": item.name, "stderr_tail": _tail(output, 800)}
-            hint = render_hint(output)
-            if hint:
-                entry["hint"] = hint
-            failed.append(entry)
+            failed.append({"paper": item.name, **_render_failure(output, 800)})
             if not bool_arg(args, "keep_going"):
                 break
     return {

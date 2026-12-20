@@ -332,6 +332,22 @@ def test_prompts(make_paper, corpus: Path) -> None:
     assert missing["error"]["code"] == -32602
 
 
+def test_prompt_arguments_must_be_an_object() -> None:
+    response = server.handle(
+        rpc("prompts/get", {"name": "write_paper", "arguments": ["not", "an", "object"]})
+    )
+    assert response["error"]["code"] == -32602
+    assert "arguments must be an object" in response["error"]["message"]
+
+
+def test_bib_check_survives_unreadable_file(make_paper, corpus: Path) -> None:
+    directory = make_paper("alpha")
+    (directory / "references.bib").write_bytes(b"\xff\xfe@article{broken,")
+    checked = payload(call("paper_bib_check", {"name": "alpha"}))
+    assert checked["ok"] is False
+    assert checked["entries"] == 0
+
+
 def test_run_reports_parse_errors_and_keeps_going() -> None:
     source = io.StringIO(
         '{"jsonrpc":"2.0","id":1,"method":"ping"}\n'

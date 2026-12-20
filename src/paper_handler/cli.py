@@ -30,10 +30,10 @@ from paper_handler.config import (
     load_config,
     resolve_papers_dir,
 )
-from paper_handler.frontmatter import FrontMatterError
+from paper_handler.frontmatter import FrontMatterError, parse_value
 from paper_handler.frontmatter import read as read_front_matter
 from paper_handler.frontmatter import write as write_front_matter
-from paper_handler.project import CorpusExistsError, find_entry, init_corpus
+from paper_handler.project import CorpusError, find_entry, init_corpus
 from paper_handler.render import RenderError, render_many, render_path
 from paper_handler.scaffold import ScaffoldError, list_templates, scaffold
 from paper_handler.toolchain import ToolchainError
@@ -137,7 +137,7 @@ def init(directory: Path, engine: str | None, papers_dir_name: str, force: bool)
         created = init_corpus(
             directory, engine=engine, papers_dir_name=papers_dir_name, force=force
         )
-    except CorpusExistsError as exc:
+    except CorpusError as exc:
         raise click.ClickException(str(exc)) from exc
 
     click.echo(f"initialised corpus in {created['directory']}")
@@ -565,17 +565,12 @@ def meta_set(key: str, value: str, file: Path | None) -> None:
     VALUE is parsed as YAML when possible, so `set year 2026` stores a number
     and `set keywords '[a, b]'` stores a list.
     """
-    import yaml
-
     entry = _current_entry(file)
     try:
         data = read_front_matter(entry)
     except (FrontMatterError, OSError) as exc:
         raise click.ClickException(str(exc)) from exc
-    try:
-        data[key] = yaml.safe_load(value)
-    except yaml.YAMLError:
-        data[key] = value
+    data[key] = parse_value(value)
     try:
         write_front_matter(entry, data)
     except (FrontMatterError, OSError) as exc:
@@ -658,9 +653,9 @@ def bib_check(file: Path | None) -> None:
 
     failed = False
     for target in targets:
-        problems = bib_mod.check(target)
+        entries, problems = bib_mod.inspect(target)
         if not problems:
-            click.echo(f"{target}: ok ({len(bib_mod.keys(target))} entries)")
+            click.echo(f"{target}: ok ({entries} entries)")
             continue
         failed = True
         for problem in problems:

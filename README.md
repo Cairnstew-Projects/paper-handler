@@ -387,10 +387,11 @@ nix/default.nix    the CLI/MCP package (uv2nix venv + mkApplication)
 nix/toolchain.nix  Quarto + Typst/TeX Live + Jupyter, plus paper-toolchain-doctor
 nix/module.nix     NixOS: my.programs.paper-handler
 nix/home-module.nix Home Manager: my.programs.paper-handler
+nix/toml.nix       shared flat TOML encoder for the two modules
 nix/opencode-module.nix  one-import opencode registration (CLI + MCP, optional researcher)
 nix/checks.nix     nix flake check (MCP protocol + researcher handoff + render)
 src/paper_handler/ CLI, document core, and MCP server
-  documents.py     outline, section edits, citations, lint, readability
+  documents/       structure, section edits, citations, lint, readability
   research.py      read and attach a researcher-python handoff bundle
   templates/       typst-article, latex-article, research-article, literature-review
   mcp/registry.py  tool decorator + discovery

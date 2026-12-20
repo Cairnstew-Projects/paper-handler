@@ -36,7 +36,7 @@ def paper_lint(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
     report = documents.lint(text_of(item), bib_paths(item))
-    limit = int_arg(args, "max_issues", 15) or 15
+    limit = max(0, int_arg(args, "max_issues", 15) or 15)
     issues = report["issues"]
     report["issues"] = issues[:limit]
     report["omitted"] = max(0, len(issues) - limit)
@@ -62,14 +62,7 @@ def paper_bib_check(args: dict[str, Any]) -> dict[str, Any]:
     problems: list[str] = []
     entries = 0
     for target in targets:
-        if not target.is_file():
-            files.append(
-                {"file": rel(target, current), "entries": 0, "problems": ["no such file"]}
-            )
-            problems.append(f"{rel(target, current)}: no such file")
-            continue
-        found = bib_mod.check(target)
-        count = len(bib_mod.keys(target))
+        count, found = bib_mod.inspect(target)
         entries += count
         files.append(
             {

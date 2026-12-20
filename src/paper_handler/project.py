@@ -30,7 +30,11 @@ project:
 """
 
 
-class CorpusExistsError(RuntimeError):
+class CorpusError(RuntimeError):
+    """A corpus could not be created from the supplied arguments."""
+
+
+class CorpusExistsError(CorpusError):
     """A corpus config already exists and ``force`` was not set."""
 
 
@@ -46,6 +50,17 @@ def init_corpus(
     Shared by the CLI and the MCP server so both produce exactly the same tree.
     """
     directory = Path(directory).resolve()
+    relative_papers = Path(papers_dir_name)
+    if (
+        not papers_dir_name
+        or papers_dir_name in (".", "..")
+        or relative_papers.is_absolute()
+        or ".." in relative_papers.parts
+    ):
+        raise CorpusError(
+            f"papers_dir_name must be a relative directory inside {directory}: "
+            f"{papers_dir_name!r}"
+        )
     config_path = directory / PROJECT_FILE
     if config_path.exists() and not force:
         raise CorpusExistsError(f"{config_path} already exists (pass --force to overwrite)")

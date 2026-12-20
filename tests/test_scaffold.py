@@ -123,6 +123,14 @@ def test_refuses_existing_without_force(corpus: Path) -> None:
     scaffold("dup", config, force=True, today="2026-01-01")
 
 
+def test_rejects_unknown_engine(corpus: Path) -> None:
+    from paper_handler.scaffold import ScaffoldError
+
+    config = Config(papers_dir=corpus / "papers")
+    with pytest.raises(ScaffoldError, match="engine must be one of"):
+        scaffold("x", config, engine="bogus")
+
+
 def test_unknown_template_lists_available(corpus: Path) -> None:
     config = Config(papers_dir=corpus / "papers")
     with pytest.raises(TemplateNotFoundError, match="typst-article"):
