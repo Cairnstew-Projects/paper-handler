@@ -194,6 +194,19 @@ TODO: write this. Cite @missing2020.
     assert report["ok"] is False
 
 
+def test_lint_distinguishes_placeholders_from_quarto_shortcodes() -> None:
+    text = (
+        "---\ntitle: T\n---\n\n# Introduction\n\n"
+        "{{< include research/prisma.md >}}\n\n# Conclusion\n\nDone.\n"
+    )
+    codes = {issue["code"] for issue in documents.lint(text)["issues"]}
+    assert "placeholder" not in codes
+
+    leftover = text.replace("Done.", "{{title}}")
+    codes = {issue["code"] for issue in documents.lint(leftover)["issues"]}
+    assert "placeholder" in codes
+
+
 def test_lint_clean_document(tmp_path: Path) -> None:
     bib = tmp_path / "references.bib"
     bib.write_text(
