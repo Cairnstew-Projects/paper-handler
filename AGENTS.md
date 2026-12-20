@@ -47,10 +47,15 @@ just test / just lint / just render-example / just check
 
 ## Automation
 
-`.github/workflows/opencode-ci.yml` calls the shared opencode-ci defaults
-workflow: issue triage/fix, PR review/fix, the daily `feature` implementer
-(`enable-implement: true`, local `prompts/feature.md`), every-other-day
-harden/verify, weekly docs drift, CI failure sweep, and the upstream watcher.
+`.github/workflows/opencode-ci.yml` is the event and manual-dispatch caller for
+the shared opencode-ci defaults workflow: issue triage/fix, PR review/fix, and
+the push gate. `.github/workflows/opencode-scheduled.yml` owns the explicit
+daily schedule (`schedule-group: day`, `mode: apply`) for the `feature`
+implementer (`enable-implement: true`, local `prompts/feature.md`),
+every-other-day harden/verify, and weekly docs drift. Repo-connect receivers
+(`upstream-receive.yml`, `release-digest.yml`) apply upstream issue changes and
+release digests locally; the upstream poll and failure sweep are manual
+fallbacks.
 
 Custom gated workflows using `opencode-ci`:
 
