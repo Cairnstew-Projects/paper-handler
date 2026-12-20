@@ -114,7 +114,7 @@ $ pip install .
 | `paper-handler lint TARGET` | Placeholders, heading jumps, long prose, undefined citations, readability. Exits 1 on errors. |
 | `paper-handler meta get\|set KEY` | Read or edit YAML front matter. `set` parses YAML, so `set year 2026` stores a number. |
 | `paper-handler templates list\|add` | Built-in and corpus templates; `add` installs a Quarto journal template. |
-| `paper-handler bib init\|check` | Starter `references.bib`, and a structural check (brace balance, duplicate keys). |
+| `paper-handler bib init\|check` | Starter `references.bib`, and a structural check of every bibliography the paper declares (brace balance, duplicate keys). |
 | `paper-handler research import HANDOFF --paper NAME` | Create a paper from a researcher-python handoff bundle. |
 | `paper-handler research context TARGET` | Counts, screening state, core papers and citation keys. |
 | `paper-handler research status TARGET` | A handoff or imported paper's counts. |
@@ -128,7 +128,9 @@ so `bibliography: references.bib` and relative `include` paths resolve the way
 you expect no matter where you invoked the CLI from. `lint`, `bib check`, and
 their MCP equivalents resolve the front-matter `bibliography` value (one path
 or a list) against that directory too, falling back to `references.bib` and
-`research/references.bib` when no bibliography is declared.
+`research/references.bib` when no bibliography is declared. The same lookup
+feeds the citation checks in `paper_context` and write receipts; declared
+paths that do not exist are reported by `bib check`.
 
 ### Toolchain overrides for a long-lived MCP server
 
@@ -207,11 +209,11 @@ ask for one section.
 | `paper_read_section` | One section, truncated to `max_tokens`. |
 | `paper_write_section` | `replace` / `append` / `insert`; `before=` or `after=""` inserts at the start, `create=true` lets `replace` create a missing heading. |
 | `paper_write_abstract` | Set the front-matter abstract. |
-| `paper_lint` | Placeholders, heading jumps, long prose, undefined citations, readability. |
+| `paper_lint` | Placeholders, heading jumps, long prose, undefined citations against the declared bibliographies, readability. |
 | `paper_new` / `paper_init` | Scaffold a paper or a corpus. |
 | `paper_render` | Render and get the PDF path, size and a short failure tail. |
 | `paper_meta_get` / `paper_meta_set` | Read or edit front matter. |
-| `paper_bib_check` / `paper_bib_init` | Bibliography hygiene. |
+| `paper_bib_check` / `paper_bib_init` | Check every declared bibliography (brace balance, duplicate keys); create a starter `references.bib`. |
 | `paper_templates` / `paper_doctor` | Discover templates; doctor probes the tools and runs an HTML smoke render. |
 | `paper_open_corpus` / `paper_close_corpus` | Pin a corpus for the session (for a server launched outside one). |
 | `paper_research_import` | Scaffold a paper from a researcher-python handoff. |
@@ -336,7 +338,8 @@ $ paper-handler research sync papers/ai-governance --handoff research-out/cw1-ha
 
 refreshes `research/` and leaves the manuscript and your own entries alone.
 Quarto/Pandoc accepts multiple bibliography files, so both sets of citations
-resolve in one document.
+resolve in one document. The same front-matter list is what `lint`, `bib check`,
+and the MCP citation tools inspect.
 
 The agent loop is:
 

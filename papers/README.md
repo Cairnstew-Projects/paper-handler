@@ -40,4 +40,6 @@ bibliography:
 ```
 
 Keep `references.bib` for your own additions. `research sync` refreshes only
-the generated files; it never rewrites the manuscript or your entries.
+the generated files; it never rewrites the manuscript or your entries. Lint,
+`bib check`, and the MCP citation tools read the same front-matter bibliography
+list, so both files are checked.
