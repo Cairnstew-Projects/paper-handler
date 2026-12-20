@@ -33,10 +33,14 @@ CITATION_RE = re.compile(r"(?<![\w@])@([A-Za-z][\w:./+-]*)")
 CODE_BLOCK_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,}).*?^[ \t]{0,3}\1[ \t]*$", re.M | re.S)
 
 PLACEHOLDERS = (
-    "{{",
     "replace this stub",
     "lorem ipsum",
 )
+
+#: An unsubstituted template placeholder such as ``{{title}}``.  Quarto
+#: shortcodes (``{{< include ... >}}``) also open with ``{{`` but are valid
+#: document content, so match the closing braces and exclude ``{{<``.
+_TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{\{(?!<)[^{}\n]*\}\}")
 
 REQUIRED_SECTIONS = ("introduction", "conclusion")
 
@@ -491,8 +495,10 @@ def lint(
     # Placeholders are almost always a half-written paper.
     for number, line in enumerate(text.splitlines(), start=1):
         lowered = line.casefold()
-        if any(token in lowered for token in PLACEHOLDERS) or re.search(
-            r"\b(TODO|TBD|FIXME)\b", line
+        if (
+            any(token in lowered for token in PLACEHOLDERS)
+            or _TEMPLATE_PLACEHOLDER_RE.search(line)
+            or re.search(r"\b(TODO|TBD|FIXME)\b", line)
         ):
             issues.append(
                 _issue(
