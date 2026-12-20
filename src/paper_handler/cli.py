@@ -7,6 +7,7 @@ Command layout:
 * ``new``               scaffold a paper from a template
 * ``render``            render one paper, or the whole corpus
 * ``list``              what is in the corpus, and what has been rendered
+* ``export``            write or check a plain Markdown copy of a paper
 * ``meta get|set``      read or edit a paper's YAML front matter
 * ``templates list|add``  built-in / corpus templates, and Quarto journal ones
 * ``bib init|check``    start and sanity-check a references.bib
@@ -22,6 +23,7 @@ import click
 
 from paper_handler import __version__, documents, project, toolchain
 from paper_handler import bib as bib_mod
+from paper_handler import export as export_mod
 from paper_handler import research as research_mod
 from paper_handler.config import (
     ENGINES,
@@ -161,6 +163,17 @@ def init(directory: Path, engine: str | None, papers_dir_name: str, force: bool)
 )
 @click.option("--engine", "-e", type=click.Choice(ENGINES), help="PDF engine for this paper.")
 @click.option("--title", default=None, help="Paper title (defaults to a title-cased name).")
+@click.option("--author", default=None, help="Author name.")
+@click.option("--subtitle", default=None, help="Cover subtitle.")
+@click.option("--student-id", default=None, help="Student ID for the cover page.")
+@click.option("--module", default=None, help="Module name for the cover page.")
+@click.option("--coursework", default=None, help="Coursework label for the cover page.")
+@click.option(
+    "--word-limit",
+    type=click.IntRange(min=1),
+    default=None,
+    help="Assessable body word limit (written to front matter).",
+)
 @click.option(
     "--papers-dir",
     type=click.Path(path_type=Path, file_okay=False),
@@ -174,6 +187,12 @@ def new(
     template: str | None,
     engine: str | None,
     title: str | None,
+    author: str | None,
+    subtitle: str | None,
+    student_id: str | None,
+    module: str | None,
+    coursework: str | None,
+    word_limit: int | None,
     papers_dir: Path | None,
     force: bool,
 ) -> None:
@@ -186,6 +205,12 @@ def new(
             template=template,
             engine=engine,
             title=title,
+            author=author,
+            subtitle=subtitle,
+            student_id=student_id,
+            module=module,
+            coursework=coursework,
+            word_limit=word_limit,
             papers_dir=papers_dir,
             force=force,
         )
@@ -243,7 +268,10 @@ def render(
         except (RenderError, ToolchainError) as exc:
             raise click.ClickException(str(exc)) from exc
         for paper in report.succeeded:
-            click.echo(f"  ok    {paper.name}  ->  {paper.pdf.name}")
+            click.echo(
+                f"  ok    {paper.name}  ->  {paper.pdf.name}"
+                + (f"  ({paper.pdf_mtime})" if paper.pdf_mtime else "")
+            )
         for paper in report.failed:
             click.echo(f"  FAIL  {paper.name}", err=True)
         if not report.ok:
@@ -287,9 +315,11 @@ def list_papers(ctx: click.Context, as_json: bool) -> None:
                         "title": p.title,
                         "engine": p.engine,
                         "status": p.status,
-                        "rendered": p.rendered,
+                        "rendered": p.render_state,
                         "entry": str(p.entry),
                         "pdf": str(p.pdf),
+                        "pdf_mtime": p.pdf_mtime,
+                        "source_mtime": p.source_mtime,
                     }
                     for p in papers
                 ],
@@ -304,7 +334,7 @@ def list_papers(ctx: click.Context, as_json: bool) -> None:
         return
 
     rows = [
-        (p.name, p.status, p.engine, "yes" if p.rendered else "no", p.title) for p in papers
+        (p.name, p.status, p.engine, p.render_state, p.title) for p in papers
     ]
     headers = ("NAME", "STATUS", "ENGINE", "RENDERED", "TITLE")
     # Every column but TITLE is padded; the title is the last thing on the line
@@ -314,6 +344,83 @@ def list_papers(ctx: click.Context, as_json: bool) -> None:
     click.echo(template_.format(*headers))
     for row in rows:
         click.echo(template_.format(*row))
+
+
+# ── export ──────────────────────────────────────────────────────────────────
+
+
+def _corpus_paper(config: Config, target: Path | None) -> project.Paper:
+    papers_dir = resolve_papers_dir(config)
+    if target is None:
+        cwd_entry = find_entry(Path.cwd())
+        if cwd_entry is None:
+            raise click.ClickException("pass a paper name or path to export")
+        try:
+            return project.locate(cwd_entry, papers_dir)
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+    raw = Path(target).expanduser()
+    candidates = [raw]
+    if not raw.is_absolute():
+        candidates.extend([Path.cwd() / raw, papers_dir / raw])
+    for candidate in candidates:
+        if candidate.exists():
+            try:
+                return project.locate(candidate, papers_dir)
+            except ValueError:
+                continue
+    raise click.ClickException(f"{target}: no such paper in {papers_dir}")
+
+
+@cli.command("export")
+@click.argument("target", required=False, type=click.Path(path_type=Path))
+@click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["md"]),
+    default="md",
+    show_default=True,
+    help="Export format.",
+)
+@click.option(
+    "--out",
+    type=click.Path(path_type=Path, dir_okay=False),
+    default=None,
+    help="Output path (defaults to export_md in paper-handler.toml).",
+)
+@click.option(
+    "--check",
+    is_flag=True,
+    help="Report whether the export is current; exit 1 when stale or missing.",
+)
+@click.pass_context
+def export(
+    ctx: click.Context,
+    target: Path | None,
+    fmt: str,
+    out: Path | None,
+    check: bool,
+) -> None:
+    """Export a paper to plain Markdown, or check an existing export."""
+    config = _config(ctx)
+    item = _corpus_paper(config, target)
+    destination = (
+        Path(out).expanduser()
+        if out is not None
+        else export_mod.export_target(config, item)
+    )
+    if destination is None:
+        raise click.ClickException("pass --out or set export_md in paper-handler.toml")
+    root = config.source.parent if config.source is not None else resolve_papers_dir(config).parent
+    source = export_mod.source_label(item, root)
+    if check:
+        state = export_mod.export_state(item, destination, source=source)
+        click.echo(f"{destination}: {state}")
+        if state != "current":
+            raise SystemExit(1)
+        return
+    written = export_mod.write_export(item, destination, source=source)
+    click.echo(f"exported {destination} (sha256 {written['sha256'][:12]})")
 
 
 # ── outline ─────────────────────────────────────────────────────────────────
@@ -376,6 +483,13 @@ def lint(target: Path | None, as_json: bool, max_issues: int) -> None:
             f"  {reading['words']} words, {reading['avg_sentence']} words/sentence"
             + (f", Flesch {reading['flesch']}" if reading["flesch"] is not None else "")
         )
+        limit = report.get("word_limit")
+        if limit:
+            click.echo(
+                f"  body {limit['words']} words (limit {limit['limit']} "
+                f"± {limit['tolerance'] * 100:g}%: {limit['min']}-{limit['max']}, "
+                f"{limit['status']})"
+            )
     if report["errors"]:
         raise SystemExit(1)
 

@@ -28,7 +28,7 @@ just test / just lint / just render-example / just check
    dependency list to `flake.nix`; the package is built with uv2nix.
 2. **Templates ship inside the package.** Built-ins live in
    `src/paper_handler/templates/` (`typst-article`, `latex-article`,
-   `research-article`, `literature-review`); `paper-handler new` must work
+   `research-article`, `literature-review`, `coursework-report`); `paper-handler new` must work
    offline on a fresh checkout. Corpus templates override same-named built-ins.
 3. **Configuration precedence is layered and local.** `/etc` < XDG < corpus
    `paper-handler.toml` < `--config`/`PAPER_HANDLER_CONFIG` < environment

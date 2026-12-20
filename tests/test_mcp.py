@@ -399,3 +399,192 @@ def test_paper_init_pins_the_new_corpus(tmp_path: Path) -> None:
     created = payload(call("paper_new", {"name": "alpha", "title": "Alpha"}))
     assert created["ok"] is True
     assert (target / "papers" / "alpha" / "index.qmd").is_file()
+
+
+def test_paper_list_hints_at_subdirectory_corpus(tmp_path: Path, monkeypatch) -> None:
+    vault = tmp_path / "vault"
+    corpus_root = vault / "Data_Ethics" / "Coursework" / "1" / "report"
+    (corpus_root / "papers" / "cw1").mkdir(parents=True)
+    (corpus_root / "paper-handler.toml").write_text(
+        'engine = "typst"\npapers_dir = "papers"\n', encoding="utf-8"
+    )
+    (corpus_root / "papers" / "cw1" / "index.qmd").write_text(
+        "---\ntitle: CW1\n---\n\n## Introduction\n\nText.\n", encoding="utf-8"
+    )
+    (vault / "node_modules" / "pkg").mkdir(parents=True)
+    (vault / "node_modules" / "pkg" / "paper-handler.toml").write_text("", encoding="utf-8")
+    monkeypatch.chdir(vault)
+
+    listed = payload(call("paper_list"))
+    assert listed["count"] == 0
+    assert "paper_open_corpus" in listed["hint"]
+    assert listed["candidates"] == [
+        "Data_Ethics/Coursework/1/report/paper-handler.toml"
+    ]
+
+    for tool_name in ("paper_context", "paper_outline"):
+        response = call(tool_name)
+        assert response["result"]["isError"] is True
+        assert "paper_open_corpus" in response["result"]["content"][0]["text"]
+        assert "Data_Ethics/Coursework/1/report/paper-handler.toml" in response[
+            "result"
+        ]["content"][0]["text"]
+
+    opened = payload(
+        call(
+            "paper_open_corpus",
+            {"path": str(corpus_root / "paper-handler.toml")},
+        )
+    )
+    assert opened["ok"] is True
+    assert opened["count"] == 1
+
+
+def test_paper_list_reports_render_state_and_mtimes(
+    make_paper, corpus: Path, monkeypatch
+) -> None:
+    import os
+
+    directory = make_paper("alpha")
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["rendered"] == "never"
+    assert listed["pdf"].endswith("papers/alpha/index.pdf")
+    assert listed["pdf_mtime"] is None
+
+    entry = directory / "index.qmd"
+    pdf = directory / "index.pdf"
+    pdf.write_bytes(b"%PDF")
+    newer = entry.stat().st_mtime + 30
+    os.utime(pdf, (newer, newer))
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["rendered"] == "current"
+    assert listed["pdf_mtime"] is not None
+
+    older = entry.stat().st_mtime - 30
+    os.utime(pdf, (older, older))
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["rendered"] == "stale"
+
+
+def test_paper_render_receipt_repeats_output_mtime(
+    make_paper, corpus: Path, monkeypatch
+) -> None:
+    from paper_handler.mcp.tools import build
+
+    directory = make_paper("alpha")
+    pdf = directory / "index.pdf"
+
+    def fake_render(item, *, engine, extra_args=()):
+        pdf.write_bytes(b"%PDF")
+        return 0, "", ""
+
+    monkeypatch.setattr(build, "render_captured", fake_render)
+    data = payload(call("paper_render", {"name": "alpha"}))
+    assert data["ok"] is True
+    assert data["pdf"] == "papers/alpha/index.pdf"
+    assert data["pdf_mtime"] is not None
+    assert data["source_mtime"] is not None
+
+
+def test_paper_doctor_includes_remediation_hint(monkeypatch, no_tools: Path) -> None:
+    data = payload(call("paper_doctor"))
+    assert data["ok"] is False
+    assert data["problem"] == "toolchain-missing"
+    assert "PAPER_HANDLER_TOOLCHAIN_DIR" in data["hint"]
+
+
+def test_paper_context_includes_word_limit(make_paper, corpus: Path) -> None:
+    directory = make_paper("alpha")
+    entry = directory / "index.qmd"
+    import yaml
+
+    text = entry.read_text(encoding="utf-8")
+    end = text.index("\n---\n", 3)
+    front = yaml.safe_load(text[4:end])
+    front["word-limit"] = 2000
+    front["word-limit-tolerance"] = 0.1
+    entry.write_text(
+        "---\n" + yaml.safe_dump(front, sort_keys=False) + "---\n" + text[end + 5 :],
+        encoding="utf-8",
+    )
+    data = payload(call("paper_context", {"name": "alpha", "budget": 4000}))
+    assert data["word_limit"]["limit"] == 2000
+    assert data["word_limit"]["status"] == "under"
+
+
+def test_new_coursework_report_sets_front_matter(corpus: Path) -> None:
+    data = payload(
+        call(
+            "paper_new",
+            {
+                "name": "cw1",
+                "template": "coursework-report",
+                "title": "Report",
+                "author": "Ada",
+                "student_id": "S1",
+                "module": "Ethics",
+                "coursework": "CW1",
+                "word_limit": 1500,
+            },
+        )
+    )
+    assert data["ok"] is True
+    from paper_handler import frontmatter as fm
+
+    meta = fm.read(corpus / "papers" / "cw1" / "index.qmd")
+    assert meta["author"] == "Ada"
+    assert meta["student-id"] == "S1"
+    assert meta["module"] == "Ethics"
+    assert meta["coursework"] == "CW1"
+    assert meta["word-limit"] == 1500
+
+
+def test_paper_export_and_paper_list_staleness(corpus: Path, make_paper) -> None:
+    directory = make_paper("alpha", title="Alpha")
+    config_path = corpus / "paper-handler.toml"
+    config_path.write_text(
+        config_path.read_text(encoding="utf-8") + 'export_md = "exports/{name}.md"\n',
+        encoding="utf-8",
+    )
+
+    exported = payload(call("paper_export", {"name": "alpha", "format": "md"}))
+    assert exported["ok"] is True
+    assert exported["path"] == "exports/alpha.md"
+    target = corpus / "exports" / "alpha.md"
+    assert target.is_file()
+    assert "GENERATED from" in target.read_text(encoding="utf-8")
+
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["export"] == "current"
+    assert listed["export_path"] == "exports/alpha.md"
+
+    checked = payload(call("paper_export", {"name": "alpha", "check": True}))
+    assert checked["state"] == "current"
+
+    entry = directory / "index.qmd"
+    entry.write_text(entry.read_text(encoding="utf-8") + "\nChanged.\n", encoding="utf-8")
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["export"] == "stale"
+    checked = payload(call("paper_export", {"name": "alpha", "check": True}))
+    assert checked["ok"] is False
+    assert checked["state"] == "stale"
+
+
+def test_paper_open_corpus_keeps_config_for_export(corpus: Path, make_paper) -> None:
+    make_paper("alpha", title="Alpha")
+    config_path = corpus / "paper-handler.toml"
+    config_path.write_text(
+        config_path.read_text(encoding="utf-8") + 'export_md = "exports/{name}.md"\n',
+        encoding="utf-8",
+    )
+
+    opened = payload(call("paper_open_corpus", {"path": str(config_path)}))
+    assert opened["ok"] is True
+
+    listed = payload(call("paper_list"))["papers"][0]
+    assert listed["export"] == "missing"
+    assert listed["export_path"] == "exports/alpha.md"
+
+    exported = payload(call("paper_export", {"name": "alpha", "format": "md"}))
+    assert exported["ok"] is True
+    assert (corpus / "exports" / "alpha.md").is_file()

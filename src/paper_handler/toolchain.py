@@ -167,8 +167,27 @@ def render_hint(text: str) -> str | None:
     return None
 
 
+TOOLCHAIN_HINT = (
+    "The render toolchain is not visible to this process. Set "
+    "PAPER_HANDLER_TOOLCHAIN_DIR to a bin directory containing quarto (or "
+    "PAPER_HANDLER_QUARTO / PAPER_HANDLER_TYPST / PAPER_HANDLER_PANDOC to "
+    "individual binaries). A long-lived server cannot change its own PATH: "
+    "update the MCP client's environment and restart it. With Nix: "
+    "nix shell github:Cairnstew-Projects/paper-handler "
+    "github:Cairnstew-Projects/paper-handler#toolchain "
+    "--command paper-handler-mcp"
+)
+
+RENDER_FAILURE_HINT = (
+    "The toolchain is present but the smoke render failed: treat this as a "
+    "render/toolchain defect, not a missing PATH. Run `quarto check`, compare "
+    "the Quarto/Pandoc/Typst versions above, and include this render detail "
+    "if it persists."
+)
+
+
 def doctor_report(results: list[Probe] | None = None) -> dict[str, object]:
-    """The full doctor result: probes, optional smoke render, and ``ok``.
+    """The full doctor result: probes, optional smoke render, ``ok`` and hint.
 
     ``results`` is the injectable test seam: when supplied, no smoke render
     runs and ``ok`` means only that Quarto is present.
@@ -177,11 +196,25 @@ def doctor_report(results: list[Probe] | None = None) -> dict[str, object]:
     render = smoke_render() if results is None else None
     quarto = any(p.found for p in probes if p.name == "quarto")
     ok = quarto and (render is None or bool(render["ok"]))
-    return {
+    report: dict[str, object] = {
         "ok": ok,
         "probes": [asdict(p) for p in probes],
         "render": render,
     }
+    if not ok:
+        if not quarto or (render is not None and not render["ok"]):
+            missing = [p.name for p in probes if not p.found]
+            if not quarto or "quarto not found" in str(
+                (render or {}).get("detail", "")
+            ):
+                report["problem"] = "toolchain-missing"
+                report["hint"] = TOOLCHAIN_HINT
+                if missing:
+                    report["missing"] = missing
+            else:
+                report["problem"] = "render-failure"
+                report["hint"] = RENDER_FAILURE_HINT
+    return report
 
 
 def format_report(report: dict[str, object]) -> str:
@@ -203,6 +236,9 @@ def format_report(report: dict[str, object]) -> str:
     if render is not None:
         detail = str(render["detail"])
         lines.append(f"render: {'ok' if render['ok'] else 'BROKEN'}  {detail}")
+    hint = report.get("hint")
+    if hint:
+        lines.extend(["", f"hint: {hint}"])
     return "\n".join(lines)
 
 

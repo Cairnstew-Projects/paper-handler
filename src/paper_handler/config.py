@@ -44,7 +44,7 @@ ENV_PAPERS_DIR = "PAPER_HANDLER_PAPERS_DIR"
 ENV_TEMPLATES_DIR = "PAPER_HANDLER_TEMPLATES_DIR"
 ENV_CONFIG = "PAPER_HANDLER_CONFIG"
 
-_PATH_KEYS = ("papers_dir", "templates_dir")
+_PATH_KEYS = ("papers_dir", "templates_dir", "export_md")
 _STRING_KEYS = ("engine",)
 
 
@@ -59,6 +59,8 @@ class Config:
     engine: str = DEFAULT_ENGINE
     papers_dir: Path | None = None
     templates_dir: Path | None = None
+    #: Optional Markdown export target (may contain ``{name}``).
+    export_md: Path | None = None
     #: The file the deepest file layer came from, for diagnostics.
     source: Path | None = None
 
@@ -99,14 +101,55 @@ def _read_toml(path: Path) -> dict[str, Any]:
     return data
 
 
-def _find_project_file(start: Path) -> Path | None:
+def find_project_file(start: Path | None = None) -> Path | None:
     """Walk *start* and its parents looking for ``paper-handler.toml``."""
-    current = start.resolve()
+    current = (Path.cwd() if start is None else Path(start)).resolve()
     for directory in (current, *current.parents):
         candidate = directory / PROJECT_FILE
         if candidate.is_file():
             return candidate
     return None
+
+
+# Retain the old private name for callers that imported it.
+_find_project_file = find_project_file
+
+
+#: Directories skipped by the bounded downward corpus scan.
+_SCAN_SKIP = {
+    ".git",
+    ".obsidian",
+    ".venv",
+    ".cache",
+    ".pytest_cache",
+    "__pycache__",
+    "node_modules",
+    "_site",
+}
+
+
+def corpus_candidates(start: Path | None = None, *, max_depth: int = 4) -> list[Path]:
+    """Find ``paper-handler.toml`` files below *start*, bounded by *max_depth*.
+
+    Returned paths are relative to *start* and sorted.  The scan skips build
+    and editor metadata directories so a vault does not become a full walk.
+    """
+    base = (Path.cwd() if start is None else Path(start)).resolve()
+    if not base.is_dir():
+        return []
+    found: list[Path] = []
+    for root, dirs, files in os.walk(base):
+        current = Path(root)
+        depth = len(current.relative_to(base).parts)
+        if depth >= max_depth:
+            dirs[:] = []
+        else:
+            dirs[:] = sorted(
+                name for name in dirs if name not in _SCAN_SKIP and not name.startswith(".")
+            )
+        if PROJECT_FILE in files:
+            found.append((current / PROJECT_FILE).relative_to(base))
+    return sorted(found)
 
 
 def _default_config_paths() -> list[Path]:
@@ -165,7 +208,7 @@ def load_config(
             if path.is_file():
                 config = _apply_layer(config, _read_toml(path), path, path.parent)
 
-        project_file = _find_project_file(Path.cwd() if cwd is None else cwd)
+        project_file = find_project_file(Path.cwd() if cwd is None else cwd)
         if project_file is not None:
             config = _apply_layer(
                 config, _read_toml(project_file), project_file, project_file.parent
@@ -189,6 +232,6 @@ def resolve_papers_dir(config: Config, override: Path | None = None) -> Path:
     if config.papers_dir is not None:
         return config.papers_dir.resolve()
     # Last resort: a `papers/` directory beside the corpus config, or in $PWD.
-    project_file = _find_project_file(Path.cwd())
+    project_file = find_project_file(Path.cwd())
     anchor = project_file.parent if project_file is not None else Path.cwd()
     return (anchor / "papers").resolve()

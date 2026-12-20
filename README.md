@@ -96,6 +96,14 @@ $ nix run github:Cairnstew-Projects/paper-handler -- doctor
 $ nix profile install github:Cairnstew-Projects/paper-handler
 ```
 
+To launch a server that can render from a bare `nix shell`, include the
+toolchain and point the client at it (or use `packages.mcp-server-with-toolchain`,
+which sets `PAPER_HANDLER_TOOLCHAIN_DIR` itself):
+
+```console
+$ nix shell github:Cairnstew-Projects/paper-handler github:Cairnstew-Projects/paper-handler#toolchain --command paper-handler-mcp
+```
+
 Or, with any Python ≥ 3.11 and a Quarto on PATH:
 
 ```console
@@ -107,9 +115,10 @@ $ pip install .
 | Command | What it does |
 |---------|--------------|
 | `paper-handler init [DIR]` | Start a corpus: `paper-handler.toml`, `_quarto.yml`, `papers/`. |
-| `paper-handler new NAME` | Scaffold a paper from a template. `--engine`, `--template`, `--title`, `--force`. |
+| `paper-handler new NAME` | Scaffold a paper from a template. `--engine`, `--template`, `--title`, `--author`, `--subtitle`, `--student-id`, `--module`, `--coursework`, `--word-limit`, `--force`. |
 | `paper-handler render TARGET` | Render one paper. `--all` for the whole corpus, `--keep-going`, `-Q` to pass an argument through to Quarto. |
 | `paper-handler list` | Corpus contents and render state. `--json` for scripting. |
+| `paper-handler export TARGET --format md --out PATH` | Write a plain Markdown mirror with a generated banner and content hash; `--check` exits 1 when stale. |
 | `paper-handler outline TARGET` | Heading tree and per-section word counts. `--json` for scripting. |
 | `paper-handler lint TARGET` | Placeholders, heading jumps, long prose, undefined citations, readability. Exits 1 on errors. |
 | `paper-handler meta get\|set KEY` | Read or edit YAML front matter. `set` parses YAML, so `set year 2026` stores a number. |
@@ -131,6 +140,14 @@ or a list) against that directory too, falling back to `references.bib` and
 `research/references.bib` when no bibliography is declared. The same lookup
 feeds the citation checks in `paper_context` and write receipts; declared
 paths that do not exist are reported by `bib check`.
+
+Rendering is **Quarto-only**. Typst bootstrap or wrapper files in the paper
+directory (`wrapper.typ`, `body.typ`) are not consulted, even though they look
+like customisation points. To customise the PDF, use `format: typst:` variables
+(`fontsize`, `mainfont`, `margin`, `linestretch`, `section-numbering`,
+`date-format`), `include-in-header:` for Typst prelude code, or
+`template-partials` for the generated title block. `paper_render` overwrites
+the output in place; keep exactly one rendered artefact per paper directory.
 
 ### Toolchain overrides for a long-lived MCP server
 
@@ -157,7 +174,16 @@ separately from the rest:
 - `words_references`, `words_appendix`, `abstract_words`.
 
 A 2,000-word limit therefore compares against `words_body`, not against a total
-that includes the reference list.
+that includes the reference list. Set `word-limit` and `word-limit-tolerance` in
+front matter (or pass `--word-limit` to `new`) and `lint`/`context` report the
+band: over the upper bound is an error, under the lower bound a warning.
+
+The `coursework-report` template ships an A4 cover page (title, subtitle,
+author, student ID, module, coursework), a declaration and abstract page, a
+table of contents, references on their own page, and a Typst prelude that keeps
+URLs from wrapping mid-string unless the URL is wider than the text block. All
+of it is controlled from front matter; the source document needs no raw Typst
+blocks. The template is Typst-only.
 
 ### Templates
 
@@ -165,10 +191,19 @@ Built-in templates live at `paper_handler/templates/`:
 
 | Template | Engine | Output |
 |----------|--------|--------|
-| `typst-article` | typst | `format: typst` |
+| `typst-article` | typst | `format: typst`; 1.1.1 numbering, `date-format: long` |
 | `latex-article` | latex | `format: pdf`, 11pt article class |
 | `research-article` | typst | research-paper sections (Related Work, Limitations) |
 | `literature-review` | typst | Introduction, Background, Themes, Synthesis, Gaps, Conclusion |
+| `coursework-report` | typst | cover, declaration, abstract, TOC, refs page, URL no-break, word-limit band |
+
+`typst-article` and `coursework-report` use academic numbering
+(`section-numbering: "1.1.1"`) and `date-format: long` so
+`date: "22 October 2026"` stays readable. `date-format`
+takes Quarto's `iso`, `full`, `long`, `medium` or `short` names — **not**
+strftime: `date-format: "d MMMM yyyy"` renders literally. If front matter sets
+`number-sections: true` without changing the default alphabetic numbering
+(`1.1.a`), `paper-handler lint` warns.
 
 Put a directory of the same shape in `<papers_dir>/.templates/` (or set
 `templates_dir`) to add your own; same-named corpus templates win.
@@ -192,6 +227,7 @@ $ nix run .#mcp-server     # straight from the flake
 | Flake output | What it is |
 |--------------|------------|
 | `packages.mcp-server` | The server binary (`paper-handler-mcp`) |
+| `packages.mcp-server-with-toolchain` | Same server with `PAPER_HANDLER_TOOLCHAIN_DIR` exported |
 | `apps.mcp-server` | `nix run .#mcp-server` |
 | `checks.mcp-protocol` | Drives the packaged server with real JSON-RPC in the sandbox |
 | `homeManagerModules.opencode` | One import: CLI/toolchain + paper-handler MCP (+ optional researcher MCP) |
@@ -203,7 +239,7 @@ ask for one section.
 
 | Tool | Use it for |
 |------|------------|
-| `paper_list` | Corpus index with status, engine and word counts. Start here. |
+| `paper_list` | Corpus index with status, engine, render state, export state and word counts. Start here. |
 | `paper_context` | Budgeted context pack: outline, citations, issues, style rules. |
 | `paper_outline` | Heading tree and per-section word counts. |
 | `paper_read_section` | One section, truncated to `max_tokens`. |
@@ -211,7 +247,8 @@ ask for one section.
 | `paper_write_abstract` | Set the front-matter abstract. |
 | `paper_lint` | Placeholders, heading jumps, long prose, undefined citations against the declared bibliographies, readability. |
 | `paper_new` / `paper_init` | Scaffold a paper or a corpus. |
-| `paper_render` | Render and get the PDF path, size and a short failure tail. |
+| `paper_render` | Render and get the PDF path, size, output mtime and a short failure tail. |
+| `paper_export` | Export to Markdown (banner + content hash) or check an existing export is current. |
 | `paper_meta_get` / `paper_meta_set` | Read or edit front matter. |
 | `paper_bib_check` / `paper_bib_init` | Check every declared bibliography (brace balance, duplicate keys); create a starter `references.bib`. |
 | `paper_templates` / `paper_doctor` | Discover templates; doctor probes the tools and runs an HTML smoke render. |
@@ -252,7 +289,8 @@ A generic local stdio server entry:
 ```
 
 For this repository's opencode setup, point at the flake output so the server
-and its config stay pinned:
+and its config stay pinned, and give it the render toolchain explicitly — a
+sanitised `nix shell` PATH otherwise hides `quarto`/`typst` from the server:
 
 ```nix
 my.programs.opencode.mcp.paper-handler = {
@@ -260,8 +298,13 @@ my.programs.opencode.mcp.paper-handler = {
   command = [
     "${inputs.paper-handler.packages.${pkgs.system}.mcp-server}/bin/paper-handler-mcp"
   ];
+  environment.PAPER_HANDLER_TOOLCHAIN_DIR =
+    "${inputs.paper-handler.packages.${pkgs.system}.toolchain}/bin";
 };
 ```
+
+Or use `packages.mcp-server-with-toolchain`, which exports
+`PAPER_HANDLER_TOOLCHAIN_DIR` in a wrapper so the client entry stays one line.
 
 The server discovers the corpus from its working directory, exactly like the
 CLI. Launch it from a corpus root, or set `PAPER_HANDLER_CONFIG` to an
@@ -354,6 +397,19 @@ the full brief is only fetched on demand. The handoff schema is versioned
 (`schema_version: 1`); a newer bundle is rejected with a clear message rather
 than read incorrectly.
 
+### Exporting plain Markdown
+
+```console
+$ paper-handler export cw1 --format md --out "CW1 Report.md"
+$ paper-handler export cw1 --check --out "CW1 Report.md"
+```
+
+The file starts with a `GENERATED from ...` banner and a content hash, then
+renders the front-matter title/author, declaration, abstract, a generated
+table of contents, the body and the cited references as plain Markdown. Set
+`export_md = "exports/{name}.md"` in `paper-handler.toml` to make the target
+implicit (and let `paper_list` report `export: stale` alongside `rendered`).
+
 ## Configuration
 
 ```toml
@@ -361,6 +417,7 @@ than read incorrectly.
 engine = "typst"             # typst | latex | both
 papers_dir = "papers"        # relative to this file
 templates_dir = "templates"  # optional
+export_md = "exports/{name}.md"  # optional Markdown export target
 ```
 
 Precedence, lowest first: `/etc/paper-handler/config.toml` →
@@ -394,6 +451,7 @@ nix/opencode-module.nix  one-import opencode registration (CLI + MCP, optional r
 nix/checks.nix     nix flake check (MCP protocol + researcher handoff + render)
 src/paper_handler/ CLI, document core, and MCP server
   documents.py     outline, section edits, citations, lint, readability
+  export.py        plain Markdown mirror, banner/hash and stale detection
   research.py      read and attach a researcher-python handoff bundle
   templates/       typst-article, latex-article, research-article, literature-review
   mcp/registry.py  tool decorator + discovery

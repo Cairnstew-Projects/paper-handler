@@ -122,6 +122,12 @@ def scaffold(
     template: str | None = None,
     engine: str | None = None,
     title: str | None = None,
+    author: str | None = None,
+    subtitle: str | None = None,
+    student_id: str | None = None,
+    module: str | None = None,
+    coursework: str | None = None,
+    word_limit: int | None = None,
     papers_dir: Path | None = None,
     force: bool = False,
     today: str | None = None,
@@ -177,8 +183,23 @@ def scaffold(
     if entry is None:
         raise ScaffoldError(f"{target}: template produced no index.qmd")
     meta = frontmatter.read(entry)
+    updates: dict[str, object] = {}
     if title:
-        meta["title"] = title
+        updates["title"] = title
+    if author is not None:
+        updates["author"] = author
+    if subtitle is not None:
+        updates["subtitle"] = subtitle
+    if student_id is not None:
+        updates["student-id"] = student_id
+    if module is not None:
+        updates["module"] = module
+    if coursework is not None:
+        updates["coursework"] = coursework
+    if word_limit is not None:
+        updates["word-limit"] = word_limit
+    if updates:
+        meta.update(updates)
         frontmatter.write(entry, meta)
 
     return ScaffoldResult(

@@ -85,6 +85,8 @@ def paper_context(args: dict[str, Any]) -> dict[str, Any]:
         "style": STYLE_RULES,
         "next": "paper_read_section for one heading, then paper_write_section; lint after each.",
     }
+    if report.get("word_limit"):
+        data["word_limit"] = report["word_limit"]
     if handoff is not None:
         data["research"] = {
             "topic": handoff.topic,

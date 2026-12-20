@@ -144,18 +144,25 @@
           toolchain = p.pkgs.callPackage ./nix/toolchain.nix {
             python3 = p.python;
           };
-        in
-        {
-          default = cli;
-          paper-handler = cli;
           # Same binaries, distinct output so consumers can depend on the
           # server without implying they want the CLI's mainProgram.
-          mcp-server = cli.overrideAttrs (old: {
+          mcpServer = cli.overrideAttrs (old: {
             meta = (old.meta or { }) // {
               mainProgram = "paper-handler-mcp";
               description = "MCP (stdio) server for paper-handler";
             };
           });
+        in
+        {
+          default = cli;
+          paper-handler = cli;
+          mcp-server = mcpServer;
+          # A client launched through `nix shell` has a sanitised PATH; export
+          # the render toolchain explicitly so the server can still render.
+          mcp-server-with-toolchain = p.pkgs.writeShellScriptBin "paper-handler-mcp" ''
+            export PAPER_HANDLER_TOOLCHAIN_DIR="''${PAPER_HANDLER_TOOLCHAIN_DIR:-${toolchain}/bin}"
+            exec ${mcpServer}/bin/paper-handler-mcp "$@"
+          '';
           inherit toolchain;
         }
       );

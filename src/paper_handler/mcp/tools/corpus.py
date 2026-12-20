@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from paper_handler import config as config_mod
 from paper_handler import documents, project, toolchain
+from paper_handler import export as export_mod
 from paper_handler.mcp.context import (
     ToolError,
     bool_arg,
     close_corpus,
+    corpus_pinned,
+    empty_corpus_hint,
+    int_arg,
     open_corpus,
     paper_or_single,
     rel,
@@ -28,23 +33,49 @@ from paper_handler.scaffold import ScaffoldError, list_templates, scaffold
 def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     papers = project.discover(current.corpus)
-    return {
+    entries: list[dict[str, Any]] = []
+    for item in papers:
+        entry: dict[str, Any] = {
+            "name": item.name,
+            "title": item.title,
+            "status": item.status,
+            "engine": item.engine,
+            "rendered": item.render_state,
+            "pdf": rel(item.pdf, current),
+            "pdf_mtime": item.pdf_mtime,
+            "source_mtime": item.source_mtime,
+            "words": documents.word_components(
+                item.entry.read_text(encoding="utf-8", errors="replace")
+            )["body"],
+        }
+        export_to = export_mod.export_target(current.config, item)
+        if export_to is not None:
+            root = (
+                current.config.source.parent
+                if current.config.source is not None
+                else current.root
+            )
+            entry["export"] = export_mod.export_state(
+                item, export_to, source=export_mod.source_label(item, root)
+            )
+            entry["export_path"] = rel(export_to, current)
+        entries.append(entry)
+    result: dict[str, Any] = {
         "corpus": str(current.corpus),
         "count": len(papers),
-        "papers": [
-            {
-                "name": item.name,
-                "title": item.title,
-                "status": item.status,
-                "engine": item.engine,
-                "rendered": item.rendered,
-                "words": documents.word_components(
-                    item.entry.read_text(encoding="utf-8", errors="replace")
-                )["body"],
-            }
-            for item in papers
-        ],
+        "papers": entries,
     }
+    if not papers:
+        result["hint"] = empty_corpus_hint(current)
+        if (
+            not corpus_pinned()
+            and current.config.papers_dir is None
+            and config_mod.find_project_file() is None
+        ):
+            result["candidates"] = [
+                str(path) for path in config_mod.corpus_candidates()
+            ]
+    return result
 
 
 @tool(
@@ -55,6 +86,12 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
         {
             "name": {"type": "string", "description": "lowercase-dashed directory name"},
             "title": {"type": "string"},
+            "author": {"type": "string"},
+            "subtitle": {"type": "string"},
+            "student_id": {"type": "string"},
+            "module": {"type": "string"},
+            "coursework": {"type": "string"},
+            "word_limit": {"type": "integer"},
             "engine": {"type": "string", "enum": ["typst", "latex", "both"]},
             "template": {"type": "string"},
             "force": {"type": "boolean", "default": False},
@@ -65,6 +102,9 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
 def paper_new(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     name = str_arg(args, "name", required=True)
+    word_limit = int_arg(args, "word_limit")
+    if word_limit is not None and word_limit < 1:
+        raise ToolError("word_limit must be a positive integer")
     try:
         result = scaffold(
             name,
@@ -72,6 +112,12 @@ def paper_new(args: dict[str, Any]) -> dict[str, Any]:
             template=str_arg(args, "template") or None,
             engine=str_arg(args, "engine") or None,
             title=str_arg(args, "title") or None,
+            author=str_arg(args, "author") or None,
+            subtitle=str_arg(args, "subtitle") or None,
+            student_id=str_arg(args, "student_id") or None,
+            module=str_arg(args, "module") or None,
+            coursework=str_arg(args, "coursework") or None,
+            word_limit=word_limit,
             force=bool_arg(args, "force"),
         )
     except (ScaffoldError, ValueError) as exc:
@@ -146,13 +192,18 @@ def paper_templates(_args: dict[str, Any]) -> dict[str, Any]:
 def paper_doctor(_args: dict[str, Any]) -> dict[str, Any]:
     report = toolchain.doctor_report()
     probes = [toolchain.Probe(**item) for item in report["probes"]]
-    return {
+    result: dict[str, Any] = {
         "ok": report["ok"],
         "present": [item.name for item in probes if item.found],
         "missing": [item.name for item in probes if not item.found],
         "versions": {item.name: item.detail for item in probes if item.found},
         "render": report["render"],
     }
+    if report.get("problem"):
+        result["problem"] = report["problem"]
+    if report.get("hint"):
+        result["hint"] = report["hint"]
+    return result
 
 
 @tool(

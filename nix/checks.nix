@@ -322,7 +322,17 @@ in
         paper-handler render papers/smoke-test
 
         test -f papers/smoke-test/index.pdf
+
+        # The coursework-report template's custom Typst partials must render
+        # without raw Typst blocks in the canonical source.
+        paper-handler new cw1 --template coursework-report \
+          --title "Coursework Report" --author "Ada Lovelace" \
+          --student-id S123456 --word-limit 2000
+        paper-handler lint papers/cw1 --json >/dev/null
+        paper-handler render papers/cw1
+        test -f papers/cw1/index.pdf
+        ! grep -q '{=typst}' papers/cw1/index.qmd
         # `wc -c` rather than `stat -c%s`: portable to darwin.
-        echo "rendered $(wc -c < papers/smoke-test/index.pdf) bytes" > $out
+        echo "rendered $(wc -c < papers/smoke-test/index.pdf) bytes smoke and $(wc -c < papers/cw1/index.pdf) bytes coursework" > $out
       '';
 }

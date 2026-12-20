@@ -85,6 +85,10 @@ jobs:
             src/paper_handler/templates/research-article/references.bib
             src/paper_handler/templates/literature-review/index.qmd
             src/paper_handler/templates/literature-review/references.bib
+            src/paper_handler/templates/coursework-report/index.qmd
+            src/paper_handler/templates/coursework-report/typst-template.typ
+            src/paper_handler/templates/coursework-report/typst-show.typ
+            src/paper_handler/templates/coursework-report/references.bib
           agent: plan
           artifacts-dir: .opencode-ci/template-review
           timeout: 30m

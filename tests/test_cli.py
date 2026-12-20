@@ -43,6 +43,7 @@ def test_help_lists_every_command(runner: CliRunner) -> None:
         "new",
         "render",
         "list",
+        "export",
         "outline",
         "lint",
         "mcp",
@@ -92,7 +93,7 @@ def test_new_then_list(runner: CliRunner, corpus: Path) -> None:
     assert listed.exit_code == 0
     assert "graph-nets" in listed.output
     assert "Graph Networks" in listed.output
-    assert "no" in listed.output  # not yet rendered
+    assert "never" in listed.output  # not yet rendered
 
 
 def test_list_json(make_paper, runner: CliRunner, corpus: Path) -> None:
@@ -106,9 +107,11 @@ def test_list_json(make_paper, runner: CliRunner, corpus: Path) -> None:
             "title": "Alpha Paper",
             "engine": "typst",
             "status": "submitted",
-            "rendered": False,
+            "rendered": "never",
             "entry": str(corpus / "papers" / "alpha" / "index.qmd"),
             "pdf": str(corpus / "papers" / "alpha" / "index.pdf"),
+            "pdf_mtime": None,
+            "source_mtime": payload[0]["source_mtime"],
         }
     ]
 
@@ -355,3 +358,63 @@ def test_main_entry_renders_domain_errors(no_tools: Path, monkeypatch) -> None:
     with pytest.raises(SystemExit) as excinfo:
         main()
     assert excinfo.value.code == 1
+
+
+def test_new_coursework_report_options(runner: CliRunner, corpus: Path) -> None:
+    result = runner.invoke(
+        cli,
+        [
+            "new",
+            "cw1",
+            "--template",
+            "coursework-report",
+            "--title",
+            "Data Ethics Report",
+            "--author",
+            "Ada Lovelace",
+            "--student-id",
+            "S123456",
+            "--word-limit",
+            "2000",
+        ],
+    )
+    assert result.exit_code == 0, output_of(result)
+    entry = corpus / "papers" / "cw1" / "index.qmd"
+    meta = fm.read(entry)
+    assert meta["author"] == "Ada Lovelace"
+    assert meta["student-id"] == "S123456"
+    assert meta["word-limit"] == 2000
+    assert (corpus / "papers" / "cw1" / "typst-template.typ").is_file()
+
+
+def test_export_markdown_and_check_stale(runner: CliRunner, corpus: Path, make_paper) -> None:
+    directory = make_paper("alpha", title="Alpha Report")
+    entry = directory / "index.qmd"
+    original = entry.read_text(encoding="utf-8")
+    original = original.replace("---\n", "---\nauthor: Ada Lovelace\n", 1)
+    entry.write_text(
+        original + "\n\n## Conclusion\n\nDone.\n",
+        encoding="utf-8",
+    )
+    out = corpus / "Alpha Report.md"
+
+    written = runner.invoke(
+        cli, ["export", "alpha", "--format", "md", "--out", str(out)]
+    )
+    assert written.exit_code == 0, output_of(written)
+    text = out.read_text(encoding="utf-8")
+    assert text.startswith("<!-- GENERATED from papers/alpha/index.qmd")
+    assert "# Alpha Report" in text
+    assert "**Author:** Ada Lovelace" in text
+    assert "## Table of Contents" in text
+    assert "## Introduction" in text
+    assert "## References" in text
+
+    current = runner.invoke(cli, ["export", "alpha", "--out", str(out), "--check"])
+    assert current.exit_code == 0, output_of(current)
+    assert "current" in current.output
+
+    entry.write_text(entry.read_text(encoding="utf-8") + "\nNew sentence.\n", encoding="utf-8")
+    stale = runner.invoke(cli, ["export", "alpha", "--out", str(out), "--check"])
+    assert stale.exit_code == 1
+    assert "stale" in output_of(stale)

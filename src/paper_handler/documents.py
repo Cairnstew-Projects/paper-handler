@@ -581,6 +581,21 @@ def lint(
                     )
                 )
 
+    # Academic numbering: Quarto's Typst default is alphabetic (1.1.a), which
+    # looks wrong in a numbered report and disagrees with prose cross-references.
+    numbering_enabled = meta.get("number-sections", meta.get("number_sections"))
+    if numbering_enabled is True or str(numbering_enabled).casefold() == "true":
+        numbering = meta.get("section-numbering", meta.get("section_numbering"))
+        if numbering is None or str(numbering).strip() == "1.1.a":
+            issues.append(
+                _issue(
+                    "warning",
+                    "section-numbering",
+                    'number-sections is true with the alphabetic default; set '
+                    'section-numbering: "1.1.1" for academic numbering',
+                )
+            )
+
     # Abstract length.
     abstract = meta.get("abstract")
     if isinstance(abstract, str):
@@ -650,9 +665,63 @@ def lint(
             )
         )
 
+    words = word_components(text)
+    word_limit: dict[str, Any] | None = None
+    raw_limit = meta.get("word-limit", meta.get("word_limit"))
+    if isinstance(raw_limit, str):
+        try:
+            raw_limit = float(raw_limit.strip())
+        except ValueError:
+            raw_limit = None
+    if (
+        isinstance(raw_limit, (int, float))
+        and not isinstance(raw_limit, bool)
+        and raw_limit > 0
+    ):
+        raw_tolerance = meta.get(
+            "word-limit-tolerance", meta.get("word_limit_tolerance", 0.0)
+        )
+        try:
+            tolerance = float(raw_tolerance)
+        except (TypeError, ValueError):
+            tolerance = 0.0
+        tolerance = max(0.0, tolerance)
+        body_words = words["body"]
+        low = round(raw_limit * (1 - tolerance))
+        high = round(raw_limit * (1 + tolerance))
+        if body_words > high:
+            status = "over"
+            issues.append(
+                _issue(
+                    "error",
+                    "word-limit-exceeded",
+                    f"body is {body_words} words; limit is {raw_limit:g} "
+                    f"± {tolerance * 100:g}% (max {high})",
+                )
+            )
+        elif body_words < low:
+            status = "under"
+            issues.append(
+                _issue(
+                    "warning",
+                    "word-limit-under",
+                    f"body is {body_words} words; limit is {raw_limit:g} "
+                    f"± {tolerance * 100:g}% (min {low})",
+                )
+            )
+        else:
+            status = "ok"
+        word_limit = {
+            "limit": int(raw_limit) if float(raw_limit).is_integer() else raw_limit,
+            "tolerance": tolerance,
+            "min": low,
+            "max": high,
+            "words": body_words,
+            "status": status,
+        }
+
     errors = sum(1 for issue in issues if issue["severity"] == "error")
     warnings = sum(1 for issue in issues if issue["severity"] == "warning")
-    words = word_components(text)
     return {
         "ok": errors == 0,
         "errors": errors,
@@ -664,4 +733,5 @@ def lint(
         "words_references": words["references"],
         "words_appendix": words["appendix"],
         "abstract_words": words["abstract"],
+        "word_limit": word_limit,
     }
