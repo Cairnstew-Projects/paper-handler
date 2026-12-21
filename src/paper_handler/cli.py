@@ -57,6 +57,10 @@ def _current_entry(explicit: Path | None) -> Path:
             if entry is None:
                 raise click.ClickException(f"{target}: no index.qmd or main.qmd found")
             return entry
+        if not target.exists():
+            raise click.ClickException(f"{target}: no such file or directory")
+        if not target.is_file():
+            raise click.ClickException(f"{target}: not a file")
         return target
 
     cwd = Path.cwd()
