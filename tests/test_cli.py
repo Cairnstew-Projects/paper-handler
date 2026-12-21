@@ -123,6 +123,18 @@ def test_list_empty_corpus(runner: CliRunner, corpus: Path) -> None:
     assert "paper-handler new" in result.output
 
 
+@pytest.mark.parametrize("command", ["outline", "lint"])
+def test_missing_explicit_target_is_a_clean_error(
+    runner: CliRunner, tmp_path: Path, command: str
+) -> None:
+    missing = tmp_path / "missing.qmd"
+    result = runner.invoke(cli, [command, str(missing)])
+    assert result.exit_code == 1
+    text = output_of(result)
+    assert "no such file or directory" in text
+    assert "Traceback" not in text
+
+
 def test_new_rejects_unknown_template(runner: CliRunner, corpus: Path) -> None:
     result = runner.invoke(cli, ["new", "x", "--template", "nope"])
     assert result.exit_code == 1
