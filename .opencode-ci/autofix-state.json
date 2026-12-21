@@ -8,6 +8,15 @@
           "outcome": "pending"
         }
       ]
+    },
+    "pr-17": {
+      "attempts": [
+        {
+          "issue": 17,
+          "at": "2026-12-21T05:18:45.789786091Z",
+          "outcome": "pending"
+        }
+      ]
     }
   },
   "events": [
@@ -15,6 +24,12 @@
       "type": "attempt",
       "fingerprint": "flow-feature",
       "at": "2026-12-21T05:15:33.935400431Z"
+    },
+    {
+      "type": "attempt",
+      "fingerprint": "pr-17",
+      "issue": 17,
+      "at": "2026-12-21T05:18:45.789786091Z"
     }
   ]
 }
