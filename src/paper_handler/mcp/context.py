@@ -162,11 +162,6 @@ def text_of(paper_: Paper) -> str:
         raise ToolError(f"cannot read {paper_.entry}: {exc}") from exc
 
 
-def bib_path(paper_: Paper) -> Path | None:
-    candidate = paper_.dir / "references.bib"
-    return candidate if candidate.is_file() else None
-
-
 def bib_paths(paper_: Paper) -> list[Path]:
     """Every existing bibliography the paper declares (or the conventional ones)."""
     from paper_handler import documents

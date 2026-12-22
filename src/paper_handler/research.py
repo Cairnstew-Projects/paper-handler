@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from paper_handler import documents, frontmatter
+from paper_handler import documents, frontmatter, project
 
 #: Bump only when the bundle shape changes incompatibly.
 HANDOFF_SCHEMA_VERSION = 1
@@ -140,7 +140,7 @@ def load_handoff(path: str | Path) -> Handoff:
     manifest_path = root / "handoff.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ResearchError(f"cannot read {manifest_path}: {exc}") from exc
     if not isinstance(manifest, dict):
         raise ResearchError(f"{manifest_path}: expected a JSON object")
@@ -156,13 +156,39 @@ def load_handoff(path: str | Path) -> Handoff:
             f"({HANDOFF_SCHEMA_VERSION}); upgrade paper-handler"
         )
 
+    for field_name, expected in (("labels", list), ("counts", dict), ("screening", dict)):
+        value = manifest.get(field_name)
+        if value is not None and not isinstance(value, expected):
+            raise ResearchError(
+                f"{manifest_path}: {field_name!r} must be a {expected.__name__}"
+            )
+    counts = manifest.get("counts") or {}
+    if any(
+        isinstance(value, bool) or not isinstance(value, int)
+        for value in counts.values()
+    ):
+        raise ResearchError(f"{manifest_path}: 'counts' values must be integers")
+
     files = manifest.get("files") or {}
     if not isinstance(files, dict):
         raise ResearchError(f"{manifest_path}: 'files' must be an object")
 
     def file_for(name: str, fallback: str) -> Path:
-        relative = files.get(name) or fallback
-        return root / str(relative)
+        relative = files.get(name)
+        if relative is None:
+            relative = fallback
+        if not isinstance(relative, str) or not relative:
+            raise ResearchError(
+                f"{manifest_path}: files.{name} must be a non-empty string"
+            )
+        candidate = (root / relative).resolve()
+        try:
+            candidate.relative_to(root)
+        except ValueError as exc:
+            raise ResearchError(
+                f"{manifest_path}: files.{name} escapes the bundle ({relative!r})"
+            ) from exc
+        return candidate
 
     papers_path = file_for("papers", "papers.json")
     map_path = file_for("citation_map", "citation-map.json")
@@ -173,7 +199,7 @@ def load_handoff(path: str | Path) -> Handoff:
 
     try:
         envelope = json.loads(papers_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ResearchError(f"cannot read {papers_path}: {exc}") from exc
     if not isinstance(envelope, dict) or not isinstance(envelope.get("papers"), list):
         raise ResearchError(f"{papers_path}: expected an object with a 'papers' list")
@@ -189,32 +215,37 @@ def load_handoff(path: str | Path) -> Handoff:
 
     try:
         citation_map = json.loads(map_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ResearchError(f"cannot read {map_path}: {exc}") from exc
     if not isinstance(citation_map, dict):
         raise ResearchError(f"{map_path}: expected a JSON object")
 
+    raw_entries = citation_map.get("entries") or []
+    if not isinstance(raw_entries, list):
+        raise ResearchError(f"{map_path}: 'entries' must be a list")
     entries: list[CitationEntry] = []
-    for raw in citation_map.get("entries") or []:
+    for raw in raw_entries:
         if not isinstance(raw, dict) or not raw.get("key"):
             continue
+        year = raw.get("year")
         entries.append(
             CitationEntry(
                 identifier=str(raw.get("id") or ""),
                 title=str(raw.get("title") or ""),
                 key=str(raw["key"]),
-                year=raw.get("year") if isinstance(raw.get("year"), int) else None,
+                year=year if isinstance(year, int) and not isinstance(year, bool) else None,
                 label=str(raw.get("label") or ""),
             )
         )
-    by_id = {
-        str(key): str(value)
-        for key, value in (citation_map.get("by_id") or {}).items()
-    }
-    by_title = {
-        str(key): str(value)
-        for key, value in (citation_map.get("by_title") or {}).items()
-    }
+
+    def string_map(key: str) -> dict[str, str]:
+        raw = citation_map.get(key) or {}
+        if not isinstance(raw, dict):
+            raise ResearchError(f"{map_path}: {key!r} must be an object")
+        return {str(k): str(v) for k, v in raw.items()}
+
+    by_id = string_map("by_id")
+    by_title = string_map("by_title")
 
     return Handoff(
         root=root,
@@ -299,6 +330,13 @@ def _set_bibliography(entry: Path) -> list[str]:
     return paths
 
 
+def _entry_document(paper_dir: Path) -> Path:
+    entry = project.find_entry(paper_dir)
+    if entry is None:
+        raise ResearchError(f"{paper_dir}: no index.qmd or main.qmd found")
+    return entry
+
+
 def _readme(handoff: Handoff) -> str:
     counts = handoff.counts
     screening = "ready" if handoff.screening_ready else "incomplete"
@@ -325,11 +363,7 @@ def attach_to_paper(paper_dir: Path, handoff: Handoff) -> dict[str, Any]:
     replaced, so re-import/sync is idempotent.
     """
     paper_dir = Path(paper_dir)
-    entry = paper_dir / "index.qmd"
-    if not entry.is_file():
-        entry = paper_dir / "main.qmd"
-    if not entry.is_file():
-        raise ResearchError(f"{paper_dir}: no index.qmd or main.qmd found")
+    entry = _entry_document(paper_dir)
 
     target = research_root(paper_dir)
     target.mkdir(parents=True, exist_ok=True)
@@ -386,11 +420,7 @@ def append_prisma(
             f"{paper_dir}: research/prisma.md is missing (re-run the handoff with PRISMA)"
         )
 
-    entry = paper_dir / "index.qmd"
-    if not entry.is_file():
-        entry = paper_dir / "main.qmd"
-    if not entry.is_file():
-        raise ResearchError(f"{paper_dir}: no index.qmd or main.qmd found")
+    entry = _entry_document(paper_dir)
 
     text = entry.read_text(encoding="utf-8")
     include = "{{< include research/prisma.md >}}"
