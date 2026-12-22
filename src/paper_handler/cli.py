@@ -40,6 +40,9 @@ from paper_handler.render import RenderError, render_many, render_path
 from paper_handler.scaffold import ScaffoldError, list_templates, scaffold
 from paper_handler.toolchain import ToolchainError
 
+#: Maximum wall-clock time for `quarto use template` (which may download).
+TEMPLATE_INSTALL_TIMEOUT = 300
+
 
 def _config(ctx: click.Context) -> Config:
     try:
@@ -415,7 +418,7 @@ def export(
     )
     if destination is None:
         raise click.ClickException("pass --out or set export_md in paper-handler.toml")
-    root = config.source.parent if config.source is not None else resolve_papers_dir(config).parent
+    root = export_mod.source_root(config, resolve_papers_dir(config).parent)
     source = export_mod.source_label(item, root)
     if check:
         state = export_mod.export_state(item, destination, source=source)
@@ -737,7 +740,18 @@ def templates_add(spec: str) -> None:
     except ToolchainError as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(f"running: quarto use template {spec}")
-    status = subprocess.run([quarto, "use", "template", spec], check=False).returncode
+    try:
+        status = subprocess.run(
+            [quarto, "use", "template", spec],
+            check=False,
+            timeout=TEMPLATE_INSTALL_TIMEOUT,
+        ).returncode
+    except subprocess.TimeoutExpired as exc:
+        raise click.ClickException(
+            f"quarto use template timed out after {TEMPLATE_INSTALL_TIMEOUT}s"
+        ) from exc
+    except OSError as exc:
+        raise click.ClickException(f"cannot run quarto: {exc}") from exc
     if status != 0:
         raise click.ClickException(f"quarto use template failed with exit status {status}")
     click.echo("installed — add `format:` for it to the new paper's front matter")

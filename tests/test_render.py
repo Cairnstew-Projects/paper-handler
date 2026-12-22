@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,13 @@ import pytest
 from paper_handler import project
 from paper_handler import render as render_mod
 from paper_handler.project import Paper
-from paper_handler.render import RenderError, render_many, render_paper, render_path
+from paper_handler.render import (
+    RenderError,
+    render_captured,
+    render_many,
+    render_paper,
+    render_path,
+)
 from paper_handler.toolchain import ToolchainError
 
 QUARTO = "/nix/store/eeee-quarto/bin/quarto"
@@ -28,8 +35,8 @@ def fake_quarto(monkeypatch: pytest.MonkeyPatch) -> dict:
 
     monkeypatch.setattr(render_mod, "require", lambda name: QUARTO)
 
-    def fake_run(command, cwd=None, check=False):  # noqa: ANN001 - mirrors subprocess
-        calls.append({"command": command, "cwd": cwd})
+    def fake_run(command, cwd=None, check=False, timeout=None):  # noqa: ANN001
+        calls.append({"command": command, "cwd": cwd, "timeout": timeout})
         return _Result(codes.pop(0) if codes else 0)
 
     monkeypatch.setattr(render_mod.subprocess, "run", fake_run)
@@ -46,6 +53,7 @@ def test_command_shape_and_cwd(make_paper, corpus: Path, fake_quarto: dict) -> N
     assert call["command"] == [QUARTO, "render", "index.qmd", "--to", "pdf", "--quiet"]
     # cwd is the paper directory, so `bibliography: references.bib` resolves.
     assert call["cwd"] == directory
+    assert call["timeout"] == render_mod.RENDER_TIMEOUT
 
 
 @pytest.mark.parametrize(
@@ -111,6 +119,23 @@ def test_render_path_rejects_missing_and_empty(tmp_path: Path) -> None:
     empty.mkdir()
     with pytest.raises(RenderError, match="no index.qmd"):
         render_path(empty, engine="typst")
+
+
+def test_render_timeout_raises(
+    make_paper, corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make_paper("alpha")
+    paper = project.discover(corpus / "papers")[0]
+    monkeypatch.setattr(render_mod, "require", lambda name: QUARTO)
+
+    def fake_run(command, cwd=None, check=False, timeout=None, **kwargs):  # noqa: ANN001
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(render_mod.subprocess, "run", fake_run)
+    with pytest.raises(RenderError, match="timed out"):
+        render_paper(paper, engine="typst")
+    with pytest.raises(RenderError, match="timed out"):
+        render_captured(paper, engine="typst")
 
 
 def test_render_report_counts() -> None:

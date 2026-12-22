@@ -331,6 +331,12 @@ def test_prompts(make_paper, corpus: Path) -> None:
     missing = server.handle(rpc("prompts/get", {"name": "nope"}))
     assert missing["error"]["code"] == -32602
 
+    bad_arguments = server.handle(
+        rpc("prompts/get", {"name": "write_paper", "arguments": ["alpha"]})
+    )
+    assert bad_arguments["error"]["code"] == -32602
+    assert "arguments must be an object" in bad_arguments["error"]["message"]
+
 
 def test_run_reports_parse_errors_and_keeps_going() -> None:
     source = io.StringIO(

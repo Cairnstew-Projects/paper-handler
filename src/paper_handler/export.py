@@ -47,6 +47,13 @@ def export_target(config: Config, paper: Paper) -> Path | None:
     return Path(raw).expanduser()
 
 
+def source_root(config: Config, fallback: Path) -> Path:
+    """Directory used to express the exported source path relative to the corpus."""
+    if config.source is not None:
+        return config.source.parent
+    return Path(fallback)
+
+
 def _author_text(meta: dict[str, Any]) -> str:
     author = meta.get("author")
     if isinstance(author, str):
@@ -130,26 +137,9 @@ def _format_entry(fields: dict[str, str]) -> str:
     return text
 
 
-def _references(paper: Paper, text: str, meta: dict[str, Any]) -> str:
-    declared = meta.get("bibliography")
-    if isinstance(declared, str):
-        names = [declared]
-    elif isinstance(declared, list):
-        names = [item for item in declared if isinstance(item, str)]
-    else:
-        names = []
-    if names:
-        paths = [
-            (Path(name).expanduser() if Path(name).is_absolute() else paper.dir / name)
-            for name in names
-        ]
-    else:
-        paths = [
-            paper.dir / "references.bib",
-            paper.dir / "research" / "references.bib",
-        ]
+def _references(paper: Paper, text: str) -> str:
     entries: dict[str, dict[str, str]] = {}
-    for path in paths:
+    for path in documents.bibliography_paths(paper.entry):
         if path.is_file():
             entries.update(_bib_entries(path.read_text(encoding="utf-8")))
     if not entries:
@@ -186,7 +176,7 @@ def build_payload(paper: Paper) -> str:
         parts.append(f"## Table of Contents\n\n{toc}")
     if body:
         parts.append(body)
-    references = _references(paper, text, meta)
+    references = _references(paper, text)
     if references:
         parts.append(f"## References\n\n{references}")
     return "\n\n".join(part.strip() for part in parts if part.strip()).rstrip() + "\n"

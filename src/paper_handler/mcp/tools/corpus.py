@@ -50,11 +50,7 @@ def paper_list(_args: dict[str, Any]) -> dict[str, Any]:
         }
         export_to = export_mod.export_target(current.config, item)
         if export_to is not None:
-            root = (
-                current.config.source.parent
-                if current.config.source is not None
-                else current.root
-            )
+            root = export_mod.source_root(current.config, current.root)
             entry["export"] = export_mod.export_state(
                 item, export_to, source=export_mod.source_label(item, root)
             )

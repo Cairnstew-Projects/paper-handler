@@ -134,7 +134,9 @@ def handle(message: Any, *, debug: bool = False) -> dict[str, Any] | None:
                 spec = get_tool(name)
             except KeyError as exc:
                 raise JsonRpcError(-32602, f"unknown tool {name!r}") from exc
-            arguments = params.get("arguments") or {}
+            arguments = params.get("arguments")
+            if arguments is None:
+                arguments = {}
             if not isinstance(arguments, dict):
                 raise JsonRpcError(-32602, "arguments must be an object")
             result = _tool_payload(spec, arguments, debug)
@@ -153,8 +155,13 @@ def handle(message: Any, *, debug: bool = False) -> dict[str, Any] | None:
             name = params.get("name")
             if not isinstance(name, str) or not name:
                 raise JsonRpcError(-32602, "prompts/get requires a name")
+            arguments = params.get("arguments")
+            if arguments is None:
+                arguments = {}
+            if not isinstance(arguments, dict):
+                raise JsonRpcError(-32602, "arguments must be an object")
             try:
-                result = prompts.get(name, params.get("arguments") or {})
+                result = prompts.get(name, arguments)
             except KeyError as exc:
                 raise JsonRpcError(-32602, f"unknown prompt {name!r}") from exc
         else:

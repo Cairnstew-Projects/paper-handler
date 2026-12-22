@@ -50,6 +50,42 @@ def test_newer_schema_is_rejected(tmp_path: Path) -> None:
         research_mod.load_handoff(bundle)
 
 
+def test_handoff_files_cannot_escape_the_bundle(tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    manifest = json.loads((bundle / "handoff.json").read_text())
+    manifest["files"]["papers"] = "../outside.json"
+    (bundle / "handoff.json").write_text(json.dumps(manifest))
+
+    with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
+        research_mod.load_handoff(bundle)
+
+
+def test_malformed_handoff_shapes_are_rejected(tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    manifest = json.loads((bundle / "handoff.json").read_text())
+    manifest["counts"] = {"included": "two"}
+    (bundle / "handoff.json").write_text(json.dumps(manifest))
+
+    with pytest.raises(research_mod.ResearchError, match="counts"):
+        research_mod.load_handoff(bundle)
+
+    manifest["counts"] = {"included": 2}
+    manifest["labels"] = "core"
+    (bundle / "handoff.json").write_text(json.dumps(manifest))
+    with pytest.raises(research_mod.ResearchError, match="labels"):
+        research_mod.load_handoff(bundle)
+
+    manifest["labels"] = ["core"]
+    (bundle / "handoff.json").write_text(json.dumps(manifest))
+    citation_map = json.loads((bundle / "citation-map.json").read_text())
+    citation_map["entries"] = {"key": "not-a-list"}
+    (bundle / "citation-map.json").write_text(json.dumps(citation_map))
+    with pytest.raises(research_mod.ResearchError, match="entries"):
+        research_mod.load_handoff(bundle)
+
+
 def test_attach_wires_two_bibliographies(make_paper, corpus: Path) -> None:
     paper = make_paper("alpha")
     handoff = research_mod.load_handoff(FIXTURE)

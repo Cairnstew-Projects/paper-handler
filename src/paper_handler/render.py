@@ -12,7 +12,10 @@ import subprocess
 from dataclasses import dataclass, field
 
 from paper_handler.project import ENGINE_TO_FORMAT, Paper
-from paper_handler.toolchain import ToolchainError, require
+from paper_handler.toolchain import require
+
+#: Maximum wall-clock time for one ``quarto render`` invocation.
+RENDER_TIMEOUT = 600
 
 
 class RenderError(RuntimeError):
@@ -42,16 +45,35 @@ def _command(entry_name: str, engine: str, extra_args: tuple[str, ...]) -> list[
     return [quarto, "render", entry_name, "--to", ENGINE_TO_FORMAT[engine], *extra_args]
 
 
-def render_paper(paper: Paper, *, engine: str, extra_args: tuple[str, ...] = ()) -> int:
-    """Render one paper.  Returns Quarto's exit status (0 means success)."""
+def _run_quarto(
+    paper: Paper,
+    *,
+    engine: str,
+    extra_args: tuple[str, ...],
+    capture: bool,
+) -> subprocess.CompletedProcess:
     if not paper.entry.is_file():
         raise RenderError(f"{paper.entry} does not exist")
+    command = _command(paper.entry.name, engine, extra_args)
     try:
-        command = _command(paper.entry.name, engine, extra_args)
-    except ToolchainError:
-        raise
-    completed = subprocess.run(command, cwd=paper.dir, check=False)
-    return completed.returncode
+        return subprocess.run(
+            command,
+            cwd=paper.dir,
+            check=False,
+            timeout=RENDER_TIMEOUT,
+            **({"capture_output": True, "text": True} if capture else {}),
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RenderError(
+            f"quarto render timed out after {RENDER_TIMEOUT}s for {paper.entry}"
+        ) from exc
+    except OSError as exc:
+        raise RenderError(f"cannot run quarto for {paper.entry}: {exc}") from exc
+
+
+def render_paper(paper: Paper, *, engine: str, extra_args: tuple[str, ...] = ()) -> int:
+    """Render one paper.  Returns Quarto's exit status (0 means success)."""
+    return _run_quarto(paper, engine=engine, extra_args=extra_args, capture=False).returncode
 
 
 def render_captured(
@@ -63,16 +85,7 @@ def render_captured(
     *is* the protocol.  The CLI keeps using :func:`render_paper`, which streams
     progress to the terminal.
     """
-    if not paper.entry.is_file():
-        raise RenderError(f"{paper.entry} does not exist")
-    command = _command(paper.entry.name, engine, extra_args)
-    completed = subprocess.run(
-        command,
-        cwd=paper.dir,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+    completed = _run_quarto(paper, engine=engine, extra_args=extra_args, capture=True)
     return completed.returncode, completed.stdout or "", completed.stderr or ""
 
 
