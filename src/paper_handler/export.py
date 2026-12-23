@@ -32,10 +32,10 @@ _BIB_FIELD = re.compile(
 def source_label(paper: Paper, corpus_root: Path | None = None) -> str:
     """Stable display path for the canonical source in the banner."""
     if corpus_root is not None:
-        try:
-            return str(paper.entry.resolve().relative_to(Path(corpus_root).resolve()))
-        except ValueError:
-            pass
+        entry = paper.entry.resolve()
+        root = Path(corpus_root).resolve()
+        if entry.is_relative_to(root):
+            return str(entry.relative_to(root))
     return f"{paper.name}/{paper.entry.name}"
 
 
