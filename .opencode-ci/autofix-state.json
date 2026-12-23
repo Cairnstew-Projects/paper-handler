@@ -56,7 +56,8 @@
           "at": "2026-12-22T06:38:03.894174153Z",
           "outcome": "pending"
         }
-      ]
+      ],
+      "needsHuman": true
     },
     "pr-19": {
       "attempts": [
