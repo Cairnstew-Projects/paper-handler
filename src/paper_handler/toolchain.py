@@ -13,8 +13,9 @@ import os
 import shutil
 import subprocess
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 #: (label, executable, version-args) — order is report order.
 PROBES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -40,6 +41,21 @@ class Probe:
 
 class ToolchainError(RuntimeError):
     """A required tool is missing or failed to run."""
+
+
+class ProbeReport(TypedDict):
+    name: str
+    found: bool
+    detail: str
+
+
+class DoctorReport(TypedDict, total=False):
+    ok: bool
+    probes: list[ProbeReport]
+    render: dict[str, object] | None
+    problem: str
+    hint: str
+    missing: list[str]
 
 
 def which(executable: str) -> str | None:
@@ -186,7 +202,7 @@ RENDER_FAILURE_HINT = (
 )
 
 
-def doctor_report(results: list[Probe] | None = None) -> dict[str, object]:
+def doctor_report(results: list[Probe] | None = None) -> DoctorReport:
     """The full doctor result: probes, optional smoke render, ``ok`` and hint.
 
     ``results`` is the injectable test seam: when supplied, no smoke render
@@ -196,9 +212,11 @@ def doctor_report(results: list[Probe] | None = None) -> dict[str, object]:
     render = smoke_render() if results is None else None
     quarto = any(p.found for p in probes if p.name == "quarto")
     ok = quarto and (render is None or bool(render["ok"]))
-    report: dict[str, object] = {
+    report: DoctorReport = {
         "ok": ok,
-        "probes": [asdict(p) for p in probes],
+        "probes": [
+            {"name": p.name, "found": p.found, "detail": p.detail} for p in probes
+        ],
         "render": render,
     }
     if not ok:
@@ -217,8 +235,8 @@ def doctor_report(results: list[Probe] | None = None) -> dict[str, object]:
     return report
 
 
-def format_report(report: dict[str, object]) -> str:
-    probes = [Probe(**item) for item in report["probes"]]  # type: ignore[arg-type]
+def format_report(report: DoctorReport) -> str:
+    probes = [Probe(**item) for item in report["probes"]]
     width = max(len(p.name) for p in probes)
     lines = ["paper-handler doctor", ""]
     for item in probes:

@@ -370,13 +370,14 @@ def _corpus_paper(config: Config, target: Path | None) -> project.Paper:
     candidates = [raw]
     if not raw.is_absolute():
         candidates.extend([Path.cwd() / raw, papers_dir / raw])
+    last_error: str | None = None
     for candidate in candidates:
         if candidate.exists():
             try:
                 return project.locate(candidate, papers_dir)
-            except ValueError:
-                continue
-    raise click.ClickException(f"{target}: no such paper in {papers_dir}")
+            except ValueError as exc:
+                last_error = str(exc)
+    raise click.ClickException(last_error or f"{target}: no such paper in {papers_dir}")
 
 
 @cli.command("export")
