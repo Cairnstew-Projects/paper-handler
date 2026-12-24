@@ -137,7 +137,8 @@
           "at": "2026-12-24T06:05:26.897858973Z",
           "outcome": "pending"
         }
-      ]
+      ],
+      "needsHuman": true
     }
   },
   "events": [
