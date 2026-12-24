@@ -124,6 +124,15 @@
           "ci": "green"
         }
       ]
+    },
+    "pr-24": {
+      "attempts": [
+        {
+          "issue": 24,
+          "at": "2026-12-24T05:59:50.8353267Z",
+          "outcome": "pending"
+        }
+      ]
     }
   },
   "events": [
@@ -255,6 +264,12 @@
       "type": "attempt",
       "fingerprint": "flow-harden",
       "at": "2026-12-24T05:52:21.856120119Z"
+    },
+    {
+      "type": "attempt",
+      "fingerprint": "pr-24",
+      "issue": 24,
+      "at": "2026-12-24T05:59:50.8353267Z"
     }
   ]
 }
