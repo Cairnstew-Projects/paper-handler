@@ -44,6 +44,13 @@ def test_check_accepts_valid_file(tmp_path: Path) -> None:
     assert bib.keys(path) == ["alpha2024", "beta2021"]
 
 
+def test_entries_parse_and_format_for_export() -> None:
+    parsed = bib.entries(VALID)
+    assert set(parsed) == {"alpha2024", "beta2021"}
+    assert parsed["alpha2024"]["year"] == "2024"
+    assert bib.format_entry(parsed["alpha2024"]) == "A (2024). *T*"
+
+
 def test_check_missing_file(tmp_path: Path) -> None:
     assert bib.check(tmp_path / "nope.bib")[0].endswith("no such file")
 
@@ -83,3 +90,11 @@ def test_check_empty_key(tmp_path: Path) -> None:
     path = tmp_path / "references.bib"
     path.write_text("@article{,\n  title = {Anonymous},\n}\n", encoding="utf-8")
     assert any("empty citation key" in p for p in bib.check(path))
+
+
+def test_keys_rejects_unreadable_file(tmp_path: Path) -> None:
+    path = tmp_path / "references.bib"
+    path.write_bytes(b"\xff\xfe")
+    with pytest.raises(bib.BibError, match="not readable as text"):
+        bib.keys(path)
+    assert any("not readable as text" in p for p in bib.check(path))

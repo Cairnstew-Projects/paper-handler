@@ -31,14 +31,21 @@ from paper_handler.mcp.style import STYLE_RULES
 def _citation_state(text: str, bib_files: list[Any]) -> dict[str, Any]:
     used = documents.citations(text)
     defined: list[str] = []
+    problems: list[str] = []
     for path in bib_files:
-        defined.extend(bib_mod.keys(path))
-    return {
+        try:
+            defined.extend(bib_mod.keys(path))
+        except bib_mod.BibError as exc:
+            problems.append(str(exc))
+    state: dict[str, Any] = {
         "used": used,
         "defined_count": len(defined),
         "defined": defined[:40],
         "unresolved": [key for key in used if key not in set(defined)],
     }
+    if problems:
+        state["problems"] = problems
+    return state
 
 
 @tool(

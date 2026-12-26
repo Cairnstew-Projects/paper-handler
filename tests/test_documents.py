@@ -280,6 +280,21 @@ def test_replace_section_can_create_a_missing_heading(tmp_path: Path) -> None:
     assert text.index("## Method") < text.index("## Introduction")
 
 
+def test_create_does_not_mask_an_ambiguous_heading(tmp_path: Path) -> None:
+    path = tmp_path / "index.qmd"
+    path.write_text("## Notes\n\na\n\n### Notes\n\nb\n", encoding="utf-8")
+    with pytest.raises(documents.DocumentError, match="ambiguous"):
+        documents.edit_file(path, "Notes", "new", create=True)
+    assert path.read_text(encoding="utf-8") == "## Notes\n\na\n\n### Notes\n\nb\n"
+
+
+def test_insert_section_rejects_invalid_level_and_heading() -> None:
+    with pytest.raises(documents.DocumentError, match="level"):
+        documents.insert_section(TEXT, "Valid", "Body.", level=7)
+    with pytest.raises(documents.DocumentError, match="single line"):
+        documents.insert_section(TEXT, "Bad\nheading", "Body.")
+
+
 def test_bibliography_paths_follow_front_matter(tmp_path: Path) -> None:
     entry = tmp_path / "index.qmd"
     entry.write_text(
@@ -311,6 +326,16 @@ def test_bibliography_paths_fall_back_on_invalid_yaml(tmp_path: Path) -> None:
     entry.write_text("---\ntitle: [unclosed\n---\n\nBody.\n", encoding="utf-8")
     (tmp_path / "references.bib").write_text("", encoding="utf-8")
     assert documents.bibliography_paths(entry) == [tmp_path / "references.bib"]
+
+
+def test_lint_reports_unreadable_bibliography(tmp_path: Path) -> None:
+    bib = tmp_path / "references.bib"
+    bib.write_bytes(b"\xff\xfe")
+    report = documents.lint(
+        "# Introduction\n\nCite [@doe2024].\n\n# Conclusion\n\nDone.\n", bib
+    )
+    assert report["ok"] is False
+    assert any(issue["code"] == "bibliography-unreadable" for issue in report["issues"])
 
 
 def test_word_components_exclude_references_and_appendices() -> None:

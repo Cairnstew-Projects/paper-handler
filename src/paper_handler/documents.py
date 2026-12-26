@@ -12,18 +12,21 @@ need to re-parse the document.
 
 from __future__ import annotations
 
-from paper_handler.document_core import (
+from paper_handler.document_citations import (
     CITATION_RE,
+    bibliography_paths,
+    citations,
+)
+from paper_handler.document_core import (
     CODE_BLOCK_RE,
     FENCE_RE,
     HEADING_RE,
     REQUIRED_SECTIONS,
     DocumentError,
     Section,
+    SectionNotFoundError,
     append_section,
-    bibliography_paths,
     body_of,
-    citations,
     edit_file,
     find_section,
     insert_section,
@@ -46,6 +49,7 @@ __all__ = [
     "REQUIRED_SECTIONS",
     "DocumentError",
     "Section",
+    "SectionNotFoundError",
     "append_section",
     "bibliography_paths",
     "body_of",

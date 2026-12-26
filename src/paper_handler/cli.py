@@ -462,7 +462,13 @@ def outline(target: Path | None, as_json: bool) -> None:
 @cli.command()
 @click.argument("target", required=False, type=click.Path(path_type=Path))
 @click.option("--json", "as_json", is_flag=True, help="Machine-readable output.")
-@click.option("--max-issues", default=20, show_default=True, help="Cap printed issues.")
+@click.option(
+    "--max-issues",
+    default=20,
+    show_default=True,
+    type=click.IntRange(min=0),
+    help="Cap printed issues.",
+)
 def lint(target: Path | None, as_json: bool, max_issues: int) -> None:
     """Check a paper's structure, prose and citations."""
     entry = _current_entry(target)
@@ -793,8 +799,13 @@ def bib_check(file: Path | None) -> None:
     for target in targets:
         problems = bib_mod.check(target)
         if not problems:
-            click.echo(f"{target}: ok ({len(bib_mod.keys(target))} entries)")
-            continue
+            try:
+                count = len(bib_mod.keys(target))
+            except bib_mod.BibError as exc:
+                problems = [str(exc)]
+            else:
+                click.echo(f"{target}: ok ({count} entries)")
+                continue
         failed = True
         for problem in problems:
             click.echo(f"  {problem}", err=True)

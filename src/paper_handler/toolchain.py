@@ -58,6 +58,10 @@ class DoctorReport(TypedDict, total=False):
     missing: list[str]
 
 
+def _is_executable(path: Path) -> bool:
+    return path.is_file() and os.access(path, os.X_OK)
+
+
 def which(executable: str) -> str | None:
     """Resolve *executable*, honouring an explicit override.
 
@@ -72,12 +76,12 @@ def which(executable: str) -> str | None:
         candidate = Path(override).expanduser()
         if candidate.is_dir():
             candidate = candidate / executable
-        return str(candidate) if candidate.is_file() else None
+        return str(candidate) if _is_executable(candidate) else None
 
     toolchain_dir = os.environ.get("PAPER_HANDLER_TOOLCHAIN_DIR")
     if toolchain_dir:
         candidate = Path(toolchain_dir).expanduser() / executable
-        if candidate.is_file():
+        if _is_executable(candidate):
             return str(candidate)
 
     return shutil.which(executable)
