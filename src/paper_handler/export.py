@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from paper_handler import documents, frontmatter
+from paper_handler import bib, documents, frontmatter
 from paper_handler.config import Config
 from paper_handler.project import Paper
 
@@ -23,10 +23,6 @@ _RAW_BLOCK = re.compile(
     r"^[ \t]{0,3}```\{=\w+\}[^\n]*\n.*?^[ \t]{0,3}```[ \t]*$", re.M | re.S
 )
 _SLUG = re.compile(r"[^a-z0-9]+")
-_BIB_ENTRY = re.compile(r"@\w+\s*\{\s*([^,\s{}]+)\s*,", re.M)
-_BIB_FIELD = re.compile(
-    r"(\w+)\s*=\s*(?:\{([^{}]*)\}|\"([^\"]*)\"|([^,\n]+))", re.S
-)
 
 
 def source_label(paper: Paper, corpus_root: Path | None = None) -> str:
@@ -84,69 +80,16 @@ def _toc(body: str) -> str:
     return "\n".join(lines)
 
 
-def _bib_entries(text: str) -> dict[str, dict[str, str]]:
-    entries: dict[str, dict[str, str]] = {}
-    for match in _BIB_ENTRY.finditer(text):
-        key = match.group(1)
-        start = match.end()
-        depth = 1
-        pos = start
-        while pos < len(text) and depth:
-            if text[pos] == "{":
-                depth += 1
-            elif text[pos] == "}":
-                depth -= 1
-            pos += 1
-        body = text[start : pos - 1]
-        fields: dict[str, str] = {}
-        for field in _BIB_FIELD.finditer(body):
-            name = field.group(1).lower()
-            value = next((g for g in field.groups()[1:] if g is not None), "")
-            fields[name] = " ".join(value.split())
-        entries[key] = fields
-    return entries
-
-
-def _format_entry(fields: dict[str, str]) -> str:
-    authors = fields.get("author", "")
-    people = []
-    for person in authors.split(" and "):
-        person = person.strip()
-        if "," in person:
-            last, first = [part.strip() for part in person.split(",", 1)]
-            person = f"{first} {last}".strip()
-        if person:
-            people.append(person)
-    author = ", ".join(people)
-    year = fields.get("year", "")
-    title = fields.get("title", "")
-    venue = fields.get("journal") or fields.get("booktitle") or fields.get("publisher", "")
-    volume = fields.get("volume", "")
-    pages = fields.get("pages", "")
-    detail = ", ".join(part for part in (venue, volume, pages) if part)
-    lead = f"{author} ({year})" if author and year else author or year
-    text = f"{lead}. *{title}*" if lead else f"*{title}*"
-    if detail:
-        text += f". {detail}"
-    doi = fields.get("doi", "")
-    url = fields.get("url", "")
-    if doi:
-        text += f". https://doi.org/{doi}"
-    elif url:
-        text += f". {url}"
-    return text
-
-
 def _references(paper: Paper, text: str) -> str:
-    entries: dict[str, dict[str, str]] = {}
+    found: dict[str, dict[str, str]] = {}
     for path in documents.bibliography_paths(paper.entry):
         if path.is_file():
-            entries.update(_bib_entries(path.read_text(encoding="utf-8")))
-    if not entries:
+            found.update(bib.entries(path.read_text(encoding="utf-8")))
+    if not found:
         return ""
     cited = documents.citations(text)
-    keys = [key for key in cited if key in entries] or list(entries)
-    return "\n".join(f"- {_format_entry(entries[key])}" for key in keys)
+    keys = [key for key in cited if key in found] or list(found)
+    return "\n".join(f"- {bib.format_entry(found[key])}" for key in keys)
 
 
 def build_payload(paper: Paper) -> str:

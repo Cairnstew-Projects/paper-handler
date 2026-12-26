@@ -50,6 +50,17 @@ def test_newer_schema_is_rejected(tmp_path: Path) -> None:
         research_mod.load_handoff(bundle)
 
 
+def test_invalid_schema_version_is_rejected(tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    manifest = json.loads((bundle / "handoff.json").read_text())
+    manifest["schema_version"] = 0
+    (bundle / "handoff.json").write_text(json.dumps(manifest))
+
+    with pytest.raises(research_mod.ResearchError, match="not supported"):
+        research_mod.load_handoff(bundle)
+
+
 def test_handoff_files_cannot_escape_the_bundle(tmp_path: Path) -> None:
     bundle = tmp_path / "bundle"
     shutil.copytree(FIXTURE, bundle)
@@ -59,6 +70,35 @@ def test_handoff_files_cannot_escape_the_bundle(tmp_path: Path) -> None:
 
     with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
         research_mod.load_handoff(bundle)
+
+
+def test_handoff_optional_file_cannot_escape_the_bundle(tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    outside = tmp_path / "outside.md"
+    outside.write_text("secret", encoding="utf-8")
+    (bundle / "matrix.md").unlink()
+    (bundle / "matrix.md").symlink_to(outside)
+
+    with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
+        research_mod.load_handoff(bundle)
+
+
+def test_attach_honours_manifest_file_paths(make_paper, tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    (bundle / "matrix.md").rename(bundle / "custom-matrix.md")
+    manifest = json.loads((bundle / "handoff.json").read_text())
+    manifest["files"]["matrix"] = "custom-matrix.md"
+    (bundle / "handoff.json").write_text(json.dumps(manifest))
+
+    paper = make_paper("alpha")
+    receipt = research_mod.attach_to_paper(paper, research_mod.load_handoff(bundle))
+    assert "matrix.md" in receipt["files"]
+    assert "custom-matrix.md" not in receipt["files"]
+    assert (paper / "research" / "matrix.md").read_text(encoding="utf-8") == (
+        FIXTURE / "matrix.md"
+    ).read_text(encoding="utf-8")
 
 
 def test_malformed_handoff_shapes_are_rejected(tmp_path: Path) -> None:

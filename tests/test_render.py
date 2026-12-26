@@ -69,6 +69,13 @@ def test_engine_maps_to_quarto_format(
     assert fake_quarto["calls"][0]["command"][4] == fmt  # [quarto, render, name, --to, FMT]
 
 
+def test_unknown_engine_raises(make_paper, corpus: Path, fake_quarto: dict) -> None:
+    make_paper("alpha")
+    paper = project.discover(corpus / "papers")[0]
+    with pytest.raises(RenderError, match="unknown engine"):
+        render_paper(paper, engine="docx")
+
+
 def test_missing_entry_raises(make_paper, corpus: Path) -> None:
     # Discover first, then delete the entry: a paper whose document vanished
     # after being indexed must not silently succeed.

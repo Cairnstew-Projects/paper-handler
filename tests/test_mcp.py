@@ -212,6 +212,13 @@ def test_meta_get_and_set(make_paper, corpus: Path) -> None:
     assert all_meta["meta"]["title"] == "A Sample Paper"
 
 
+def test_lint_rejects_negative_max_issues(make_paper, corpus: Path) -> None:
+    make_paper("alpha")
+    response = call("paper_lint", {"name": "alpha", "max_issues": -1})
+    assert response["result"]["isError"] is True
+    assert "non-negative" in response["result"]["content"][0]["text"]
+
+
 def test_lint_reports_counts_and_truncates(make_paper, corpus: Path) -> None:
     make_paper("alpha")
     data = payload(call("paper_lint", {"name": "alpha", "max_issues": 1}))
@@ -243,6 +250,16 @@ def test_tools_use_front_matter_bibliography(make_paper, corpus: Path) -> None:
     assert checked["ok"] is True
     assert len(checked["files"]) == 1
     assert checked["files"][0]["file"].endswith("refs/library.bib")
+
+
+def test_bib_check_reports_unreadable_file(make_paper, corpus: Path) -> None:
+    directory = make_paper("alpha")
+    (directory / "references.bib").write_bytes(b"\xff\xfe")
+    response = call("paper_bib_check", {"name": "alpha"})
+    assert response["result"]["isError"] is False
+    data = payload(response)
+    assert data["ok"] is False
+    assert any("not readable as text" in problem for problem in data["problems"])
 
 
 def test_bib_check_and_init(make_paper, corpus: Path) -> None:

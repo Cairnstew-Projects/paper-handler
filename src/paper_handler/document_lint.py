@@ -6,13 +6,14 @@ import re
 from pathlib import Path
 from typing import Any
 
+from paper_handler import bib as bib_mod
 from paper_handler import frontmatter
+from paper_handler.document_citations import citations
 from paper_handler.document_core import (
     REQUIRED_SECTIONS,
     _body_offset,
     _norm,
     body_of,
-    citations,
     parse_sections,
     strip_code,
     word_components,
@@ -241,11 +242,14 @@ def lint(
     # Citations versus the bibliography (possibly several files).
     referenced = citations(text)
     if paths:
-        from paper_handler import bib as bib_mod
-
         defined: set[str] = set()
         for path in paths:
-            defined.update(bib_mod.keys(path))
+            try:
+                defined.update(bib_mod.keys(path))
+            except bib_mod.BibError as exc:
+                issues.append(
+                    _issue("error", "bibliography-unreadable", str(exc))
+                )
         unresolved = [key for key in referenced if key not in defined]
         for key in unresolved:
             issues.append(

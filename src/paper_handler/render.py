@@ -39,6 +39,10 @@ class RenderReport:
 
 
 def _command(entry_name: str, engine: str, extra_args: tuple[str, ...]) -> list[str]:
+    if engine not in ENGINE_TO_FORMAT:
+        raise RenderError(
+            f"unknown engine {engine!r}; expected one of {', '.join(sorted(ENGINE_TO_FORMAT))}"
+        )
     quarto = require("quarto")
     # `--to` pins the output format so a paper whose front matter says `pdf`
     # can still be rendered to Typst (and vice versa) without editing it.

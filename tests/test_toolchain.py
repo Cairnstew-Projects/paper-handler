@@ -89,6 +89,7 @@ def test_which_honours_a_per_tool_override(
 ) -> None:
     fake = tmp_path / "quarto"
     fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
     monkeypatch.setenv("PAPER_HANDLER_QUARTO", str(fake))
     assert toolchain.which("quarto") == str(fake)
 
@@ -101,8 +102,21 @@ def test_which_honours_a_toolchain_directory(
 ) -> None:
     fake = tmp_path / "typst"
     fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
     monkeypatch.setenv("PAPER_HANDLER_TOOLCHAIN_DIR", str(tmp_path))
     assert toolchain.which("typst") == str(fake)
+
+
+def test_which_rejects_non_executable_override(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, no_tools: Path
+) -> None:
+    fake = tmp_path / "quarto"
+    fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o644)
+    monkeypatch.setenv("PAPER_HANDLER_QUARTO", str(fake))
+    assert toolchain.which("quarto") is None
+    with pytest.raises(ToolchainError, match="PAPER_HANDLER_QUARTO"):
+        toolchain.require("quarto")
 
 
 def test_require_rejects_an_unresolvable_override(

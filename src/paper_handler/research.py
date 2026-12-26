@@ -47,6 +47,17 @@ BUNDLE_FILES = (
     "README.md",
 )
 
+#: Bundle target filename -> manifest ``files`` key.
+_MANIFEST_KEYS = {
+    "papers.json": "papers",
+    "references.bib": "bibliography",
+    "citation-map.json": "citation_map",
+    "matrix.md": "matrix",
+    "synthesis.md": "synthesis",
+    "prisma.md": "prisma",
+    "README.md": "readme",
+}
+
 _GENERATED_BIB = "research/references.bib"
 _MANUAL_BIB = "references.bib"
 
@@ -80,6 +91,7 @@ class Handoff:
     entries: list[CitationEntry]
     by_id: dict[str, str]
     by_title: dict[str, str]
+    files: dict[str, Path]
 
     @property
     def topic(self) -> str:
@@ -137,7 +149,11 @@ def _bundle_root(path: Path) -> Path:
 def load_handoff(path: str | Path) -> Handoff:
     """Read and validate a handoff bundle."""
     root = _bundle_root(Path(path)).resolve()
-    manifest_path = root / "handoff.json"
+    manifest_path = (root / "handoff.json").resolve()
+    try:
+        manifest_path.relative_to(root)
+    except ValueError as exc:
+        raise ResearchError(f"{manifest_path}: handoff.json escapes the bundle") from exc
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -146,11 +162,11 @@ def load_handoff(path: str | Path) -> Handoff:
         raise ResearchError(f"{manifest_path}: expected a JSON object")
 
     version = manifest.get("schema_version")
-    if (
-        isinstance(version, bool)
-        or not isinstance(version, int)
-        or version > HANDOFF_SCHEMA_VERSION
-    ):
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ResearchError(
+            f"{manifest_path}: handoff schema {version!r} is not supported"
+        )
+    if version > HANDOFF_SCHEMA_VERSION:
         raise ResearchError(
             f"{manifest_path}: handoff schema {version!r} is newer than supported "
             f"({HANDOFF_SCHEMA_VERSION}); upgrade paper-handler"
@@ -192,9 +208,13 @@ def load_handoff(path: str | Path) -> Handoff:
             ) from exc
         return candidate
 
-    papers_path = file_for("papers", "papers.json")
-    map_path = file_for("citation_map", "citation-map.json")
-    bib_path = file_for("bibliography", "references.bib")
+    bundle_files = {"handoff.json": manifest_path}
+    for name, key in _MANIFEST_KEYS.items():
+        bundle_files[name] = file_for(key, name)
+
+    papers_path = bundle_files["papers.json"]
+    map_path = bundle_files["citation-map.json"]
+    bib_path = bundle_files["references.bib"]
     for required in (papers_path, map_path, bib_path):
         if not required.is_file():
             raise ResearchError(f"{root}: missing bundle file {required.name}")
@@ -260,6 +280,7 @@ def load_handoff(path: str | Path) -> Handoff:
         entries=entries,
         by_id=by_id,
         by_title=by_title,
+        files=bundle_files,
     )
 
 
@@ -375,8 +396,8 @@ def attach_to_paper(paper_dir: Path, handoff: Handoff) -> dict[str, Any]:
     target.mkdir(parents=True, exist_ok=True)
     copied: list[str] = []
     for name in BUNDLE_FILES:
-        source = handoff.root / name
-        if source.is_file():
+        source = handoff.files.get(name)
+        if source is not None and source.is_file():
             shutil.copyfile(source, target / name)
             copied.append(name)
     (target / "README.md").write_text(_readme(handoff), encoding="utf-8")
