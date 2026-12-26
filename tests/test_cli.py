@@ -430,3 +430,39 @@ def test_export_markdown_and_check_stale(runner: CliRunner, corpus: Path, make_p
     stale = runner.invoke(cli, ["export", "alpha", "--out", str(out), "--check"])
     assert stale.exit_code == 1
     assert "stale" in output_of(stale)
+
+
+@pytest.mark.parametrize("command", ["outline", "lint"])
+def test_malformed_front_matter_is_a_clean_error(
+    make_paper, runner: CliRunner, corpus: Path, monkeypatch, command: str
+) -> None:
+    directory = make_paper("alpha")
+    (directory / "index.qmd").write_text(
+        "---\ntitle: [unclosed\n---\n\n## Introduction\n\nText.\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(directory)
+
+    result = runner.invoke(cli, [command])
+    assert result.exit_code == 1
+    text = output_of(result)
+    assert "invalid YAML front matter" in text
+    assert "Traceback" not in text
+
+
+def test_export_malformed_front_matter_is_a_clean_error(
+    make_paper, runner: CliRunner, corpus: Path
+) -> None:
+    directory = make_paper("alpha")
+    (directory / "index.qmd").write_text(
+        "---\ntitle: [unclosed\n---\n\n## Introduction\n\nText.\n",
+        encoding="utf-8",
+    )
+    out = corpus / "alpha.md"
+
+    result = runner.invoke(cli, ["export", "alpha", "--out", str(out)])
+    assert result.exit_code == 1
+    text = output_of(result)
+    assert "invalid YAML front matter" in text
+    assert "Traceback" not in text
+    assert not out.exists()

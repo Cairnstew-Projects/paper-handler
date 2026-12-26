@@ -427,7 +427,10 @@ def export(
         if state != "current":
             raise SystemExit(1)
         return
-    written = export_mod.write_export(item, destination, source=source)
+    try:
+        written = export_mod.write_export(item, destination, source=source)
+    except FrontMatterError as exc:
+        raise click.ClickException(str(exc)) from exc
     click.echo(f"exported {destination} (sha256 {written['sha256'][:12]})")
 
 
@@ -440,8 +443,11 @@ def export(
 def outline(target: Path | None, as_json: bool) -> None:
     """Show a paper's heading tree and word counts."""
     entry = _current_entry(target)
-    text = entry.read_text(encoding="utf-8")
-    pack = documents.outline(text)
+    try:
+        text = entry.read_text(encoding="utf-8")
+        pack = documents.outline(text)
+    except (FrontMatterError, documents.DocumentError) as exc:
+        raise click.ClickException(str(exc)) from exc
 
     if as_json:
         click.echo(json.dumps(pack, indent=2))
@@ -466,8 +472,13 @@ def outline(target: Path | None, as_json: bool) -> None:
 def lint(target: Path | None, as_json: bool, max_issues: int) -> None:
     """Check a paper's structure, prose and citations."""
     entry = _current_entry(target)
-    bib_files = [path for path in documents.bibliography_paths(entry) if path.is_file()]
-    report = documents.lint(entry.read_text(encoding="utf-8"), bib_files)
+    try:
+        bib_files = [
+            path for path in documents.bibliography_paths(entry) if path.is_file()
+        ]
+        report = documents.lint(entry.read_text(encoding="utf-8"), bib_files)
+    except (FrontMatterError, documents.DocumentError) as exc:
+        raise click.ClickException(str(exc)) from exc
     issues = report["issues"]
     report["issues"] = issues[:max_issues]
     report["omitted"] = max(0, len(issues) - max_issues)
