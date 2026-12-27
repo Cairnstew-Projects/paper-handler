@@ -450,12 +450,14 @@ nix/home-module.nix Home Manager: my.programs.paper-handler
 nix/opencode-module.nix  one-import opencode registration (CLI + MCP, optional researcher)
 nix/checks.nix     nix flake check (MCP protocol + researcher handoff + render)
 src/paper_handler/ CLI, document core, and MCP server
-  documents.py     outline, section edits, citations, lint, readability
+  documents.py     public document API for the CLI and MCP tools
+  document_core.py outline, section edits, citations, word counts
+  document_lint.py placeholders, heading hierarchy, citations, readability, word limits
   export.py        plain Markdown mirror, banner/hash and stale detection
   research.py      read and attach a researcher-python handoff bundle
-  templates/       typst-article, latex-article, research-article, literature-review
+  templates/       typst-article, latex-article, research-article, literature-review, coursework-report
   mcp/registry.py  tool decorator + discovery
-  mcp/tools/       corpus, writing, quality, build, research tools
+  mcp/tools/       corpus, writing, quality, build, export, research tools
   mcp/server.py    stdio JSON-RPC (tools, resources, prompts)
 tests/             pytest suite (sandboxed: no /etc, no ambient PATH)
   fixtures/research-handoff/  a real bundle from researcher-python
