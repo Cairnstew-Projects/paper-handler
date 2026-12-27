@@ -35,7 +35,8 @@ just test / just lint / just render-example / just check
    overrides. Keep relative paths resolved against the file they came from.
 4. **MCP server stays stdlib-only.** It runs in the same derivation as the CLI;
    tools live under `src/paper_handler/mcp/tools/`, shared logic belongs in
-   `paper_handler.documents`.
+   `paper_handler.documents` (implemented in `document_core.py` and
+   `document_lint.py`).
 5. **Tests are sandboxed.** `tests/conftest.py` strips ambient `/etc` and
    `PAPER_HANDLER_*`; do not rely on host Quarto or network in the offline
    suite. Render checks belong in `nix flake check`.
@@ -52,10 +53,14 @@ the shared opencode-ci defaults workflow: issue triage/fix, PR review/fix, and
 the push gate. `.github/workflows/opencode-scheduled.yml` owns the explicit
 daily schedule (`schedule-group: day`, `mode: apply`) for the `feature`
 implementer (`enable-implement: true`, local `prompts/feature.md`),
-every-other-day harden/verify, and weekly docs drift. Repo-connect receivers
-(`upstream-receive.yml`, `release-digest.yml`) apply upstream issue changes and
-release digests locally; the upstream poll and failure sweep are manual
-fallbacks.
+every-other-day harden/verify, and weekly docs drift.
+`.github/workflows/opencode-failure-review.yml` reacts to failed watched
+workflows, runs a daily safety-net sweep, and supports manual dispatch; the
+shared failures workflow deduplicates `ci-failure` issues, runs `ci-review`,
+publishes upstream findings, and dispatches bounded issue-fix repairs.
+Repo-connect receivers (`upstream-receive.yml`, `release-digest.yml`) apply
+upstream issue changes and release digests locally; the upstream poll remains a
+manual fallback.
 
 Custom gated workflows using `opencode-ci`:
 
