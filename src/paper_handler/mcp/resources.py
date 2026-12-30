@@ -16,7 +16,7 @@ from paper_handler.mcp.context import ToolError
 from paper_handler.mcp.style import STYLE_GUIDE
 
 
-def _static_resources() -> list[dict[str, Any]]:
+def list_resources() -> list[dict[str, Any]]:
     return [
         {
             "uri": "paper://style-guide",
@@ -37,10 +37,6 @@ def _static_resources() -> list[dict[str, Any]]:
             "mimeType": "application/json",
         },
     ]
-
-
-def list_resources() -> list[dict[str, Any]]:
-    return _static_resources()
 
 
 def list_templates() -> list[dict[str, Any]]:

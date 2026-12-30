@@ -449,8 +449,6 @@ def test_paper_list_hints_at_subdirectory_corpus(tmp_path: Path, monkeypatch) ->
 def test_paper_list_reports_render_state_and_mtimes(
     make_paper, corpus: Path, monkeypatch
 ) -> None:
-    import os
-
     directory = make_paper("alpha")
     listed = payload(call("paper_list"))["papers"][0]
     assert listed["rendered"] == "never"
@@ -535,7 +533,6 @@ def test_new_coursework_report_sets_front_matter(corpus: Path) -> None:
         )
     )
     assert data["ok"] is True
-    from paper_handler import frontmatter as fm
 
     meta = fm.read(corpus / "papers" / "cw1" / "index.qmd")
     assert meta["author"] == "Ada"

@@ -111,10 +111,6 @@ def find_project_file(start: Path | None = None) -> Path | None:
     return None
 
 
-# Retain the old private name for callers that imported it.
-_find_project_file = find_project_file
-
-
 #: Directories skipped by the bounded downward corpus scan.
 _SCAN_SKIP = {
     ".git",

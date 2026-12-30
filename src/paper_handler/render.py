@@ -109,7 +109,7 @@ def render_many(
     return report
 
 
-def render_path(path, *, engine: str, extra_args: tuple[str, ...] = (), papers_dir=None) -> int:
+def render_path(path, *, engine: str, extra_args: tuple[str, ...] = ()) -> int:
     """Render an explicit file or directory that may not be in the corpus index."""
     from pathlib import Path
 
