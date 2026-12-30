@@ -23,6 +23,7 @@ handoff reproducible from a checkout or a CI artifact.
 
 from __future__ import annotations
 
+import errno
 import json
 import re
 import shutil
@@ -122,7 +123,17 @@ def _contained_path(root: Path, relative: str, *, field: str) -> Path:
     """Resolve *relative* inside *root*, rejecting paths that escape it."""
     try:
         base = root.resolve()
-        candidate = (base / relative).resolve()
+        raw = base / relative
+        try:
+            # stat() follows symlinks and surfaces ELOOP for symlink cycles
+            # that pathlib.resolve() silently leaves in place.
+            raw.stat()
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ResearchError(
+                    f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+                ) from exc
+        candidate = raw.resolve()
     except (OSError, RuntimeError) as exc:
         raise ResearchError(
             f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
