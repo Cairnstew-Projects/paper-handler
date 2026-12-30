@@ -32,7 +32,7 @@ from paper_handler.config import (
     load_config,
     resolve_papers_dir,
 )
-from paper_handler.frontmatter import FrontMatterError
+from paper_handler.frontmatter import FrontMatterError, parse_value
 from paper_handler.frontmatter import read as read_front_matter
 from paper_handler.frontmatter import write as write_front_matter
 from paper_handler.project import CorpusExistsError, find_entry, init_corpus
@@ -697,17 +697,12 @@ def meta_set(key: str, value: str, file: Path | None) -> None:
     VALUE is parsed as YAML when possible, so `set year 2026` stores a number
     and `set keywords '[a, b]'` stores a list.
     """
-    import yaml
-
     entry = _current_entry(file)
     try:
         data = read_front_matter(entry)
     except (FrontMatterError, OSError) as exc:
         raise click.ClickException(str(exc)) from exc
-    try:
-        data[key] = yaml.safe_load(value)
-    except yaml.YAMLError:
-        data[key] = value
+    data[key] = parse_value(value)
     try:
         write_front_matter(entry, data)
     except (FrontMatterError, OSError) as exc:

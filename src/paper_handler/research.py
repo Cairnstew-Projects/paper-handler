@@ -23,6 +23,7 @@ handoff reproducible from a checkout or a CI artifact.
 
 from __future__ import annotations
 
+import errno
 import json
 import re
 import shutil
@@ -118,9 +119,59 @@ class Handoff:
         return self.by_title.get(_normal_title(raw))
 
 
+def _contained_path(root: Path, relative: str, *, field: str) -> Path:
+    """Resolve *relative* inside *root*, rejecting paths that escape it."""
+    try:
+        base = root.resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ResearchError(
+            f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+        ) from exc
+    raw = base / relative
+    try:
+        # stat() follows symlinks and surfaces ELOOP for symlink cycles
+        # that pathlib.resolve() silently leaves in place.
+        raw.stat()
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ResearchError(
+                f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+            ) from exc
+    except ValueError as exc:
+        raise ResearchError(
+            f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+        ) from exc
+    try:
+        candidate = raw.resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ResearchError(
+            f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+        ) from exc
+    try:
+        candidate.relative_to(base)
+    except ValueError as exc:
+        raise ResearchError(
+            f"{base / 'handoff.json'}: {field} escapes the bundle ({relative!r})"
+        ) from exc
+    return candidate
+
+
 def _bundle_root(path: Path) -> Path:
     """Accept a bundle directory, a handoff.json, or a workspace/handoff dir."""
-    path = Path(path).expanduser().resolve()
+    raw = Path(path).expanduser()
+    try:
+        raw.stat()
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ResearchError(f"{raw}: cannot resolve path: {exc}") from exc
+    except ValueError as exc:
+        raise ResearchError(f"{raw}: cannot resolve path: {exc}") from exc
+    try:
+        if raw.is_file() and raw.name == "handoff.json":
+            return raw.parent
+        path = raw.resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ResearchError(f"{raw}: cannot resolve path: {exc}") from exc
     if path.is_file() and path.name == "handoff.json":
         return path.parent
     if path.is_dir():
@@ -128,6 +179,18 @@ def _bundle_root(path: Path) -> Path:
             return path
         nested = path / "handoff"
         if (nested / "handoff.json").is_file():
+            try:
+                nested_path = nested.resolve()
+            except (OSError, RuntimeError, ValueError) as exc:
+                raise ResearchError(
+                    f"{path}: cannot resolve handoff directory ({nested}): {exc}"
+                ) from exc
+            try:
+                nested_path.relative_to(path)
+            except ValueError as exc:
+                raise ResearchError(
+                    f"{path}: handoff directory escapes the workspace ({nested})"
+                ) from exc
             return nested
     raise ResearchError(
         f"{path}: no handoff.json (run `researcher-python handoff <workspace> --out <dir>`)"
@@ -137,7 +200,7 @@ def _bundle_root(path: Path) -> Path:
 def load_handoff(path: str | Path) -> Handoff:
     """Read and validate a handoff bundle."""
     root = _bundle_root(Path(path)).resolve()
-    manifest_path = root / "handoff.json"
+    manifest_path = _contained_path(root, "handoff.json", field="manifest")
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -183,14 +246,7 @@ def load_handoff(path: str | Path) -> Handoff:
             raise ResearchError(
                 f"{manifest_path}: files.{name} must be a non-empty string"
             )
-        candidate = (root / relative).resolve()
-        try:
-            candidate.relative_to(root)
-        except ValueError as exc:
-            raise ResearchError(
-                f"{manifest_path}: files.{name} escapes the bundle ({relative!r})"
-            ) from exc
-        return candidate
+        return _contained_path(root, relative, field=f"files.{name}")
 
     papers_path = file_for("papers", "papers.json")
     map_path = file_for("citation_map", "citation-map.json")
@@ -375,7 +431,7 @@ def attach_to_paper(paper_dir: Path, handoff: Handoff) -> dict[str, Any]:
     target.mkdir(parents=True, exist_ok=True)
     copied: list[str] = []
     for name in BUNDLE_FILES:
-        source = handoff.root / name
+        source = _contained_path(handoff.root, name, field=f"files.{name}")
         if source.is_file():
             shutil.copyfile(source, target / name)
             copied.append(name)

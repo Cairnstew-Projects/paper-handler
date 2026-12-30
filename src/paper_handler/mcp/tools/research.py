@@ -176,11 +176,12 @@ def paper_cite_key(args: dict[str, Any]) -> dict[str, Any]:
 def paper_research_prisma(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
+    level = int_arg(args, "level", 2)
     try:
         receipt = research_mod.append_prisma(
             item.dir,
             heading=str_arg(args, "heading", default="Screening") or "Screening",
-            level=int_arg(args, "level", 2) or 2,
+            level=2 if level is None else level,
             after=str_arg(args, "after") or None,
         )
     except (research_mod.ResearchError, ValueError) as exc:

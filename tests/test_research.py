@@ -86,6 +86,83 @@ def test_malformed_handoff_shapes_are_rejected(tmp_path: Path) -> None:
         research_mod.load_handoff(bundle)
 
 
+def test_attach_rejects_symlink_escaping_the_bundle(
+    tmp_path: Path, make_paper, corpus: Path
+) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("secret\n", encoding="utf-8")
+    (bundle / "README.md").unlink()
+    (bundle / "README.md").symlink_to(outside)
+
+    paper = make_paper("alpha")
+    handoff = research_mod.load_handoff(bundle)
+    with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
+        research_mod.attach_to_paper(paper, handoff)
+
+
+def test_load_handoff_rejects_symlinked_manifest_escaping_the_bundle(
+    tmp_path: Path,
+) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    outside = tmp_path / "outside.json"
+    shutil.copyfile(bundle / "handoff.json", outside)
+    (bundle / "handoff.json").unlink()
+    (bundle / "handoff.json").symlink_to(outside)
+
+    with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
+        research_mod.load_handoff(bundle)
+    with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
+        research_mod.load_handoff(bundle / "handoff.json")
+
+
+def test_load_handoff_rejects_symlinked_nested_handoff_dir(
+    tmp_path: Path,
+) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "handoff").symlink_to(FIXTURE)
+
+    with pytest.raises(research_mod.ResearchError, match="escapes the workspace"):
+        research_mod.load_handoff(workspace)
+
+
+def test_load_handoff_rejects_symlink_loop_path(tmp_path: Path) -> None:
+    loop = tmp_path / "loop"
+    loop.symlink_to(loop)
+    with pytest.raises(research_mod.ResearchError, match="cannot resolve"):
+        research_mod.load_handoff(loop)
+    with pytest.raises(research_mod.ResearchError, match="cannot resolve"):
+        research_mod.load_handoff(loop / "handoff.json")
+
+
+def test_load_handoff_rejects_nul_in_files_path(tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    manifest = json.loads((bundle / "handoff.json").read_text())
+    manifest["files"]["papers"] = "papers.json\x00"
+    (bundle / "handoff.json").write_text(json.dumps(manifest))
+
+    with pytest.raises(research_mod.ResearchError, match="cannot resolve"):
+        research_mod.load_handoff(bundle)
+
+
+def test_attach_rejects_symlink_loop_inside_the_bundle(
+    tmp_path: Path, make_paper, corpus: Path
+) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    (bundle / "README.md").unlink()
+    (bundle / "README.md").symlink_to(bundle / "README.md")
+
+    paper = make_paper("alpha")
+    handoff = research_mod.load_handoff(bundle)
+    with pytest.raises(research_mod.ResearchError, match="cannot resolve"):
+        research_mod.attach_to_paper(paper, handoff)
+
+
 def test_attach_wires_two_bibliographies(make_paper, corpus: Path) -> None:
     paper = make_paper("alpha")
     handoff = research_mod.load_handoff(FIXTURE)

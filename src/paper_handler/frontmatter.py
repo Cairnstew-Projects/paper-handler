@@ -62,6 +62,14 @@ def parse(text: str) -> dict[str, Any]:
     return data
 
 
+def parse_value(value: str) -> Any:
+    """Parse a front-matter value as YAML, falling back to the raw string."""
+    try:
+        return yaml.safe_load(value)
+    except yaml.YAMLError:
+        return value
+
+
 def render(meta: dict[str, Any]) -> str:
     """Serialise *meta* as a complete delimited front matter block."""
     dumped = yaml.safe_dump(
