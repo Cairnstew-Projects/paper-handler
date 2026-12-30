@@ -160,6 +160,13 @@ def _bundle_root(path: Path) -> Path:
     """Accept a bundle directory, a handoff.json, or a workspace/handoff dir."""
     raw = Path(path).expanduser()
     try:
+        raw.stat()
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ResearchError(f"{raw}: cannot resolve path: {exc}") from exc
+    except ValueError as exc:
+        raise ResearchError(f"{raw}: cannot resolve path: {exc}") from exc
+    try:
         if raw.is_file() and raw.name == "handoff.json":
             return raw.parent
         path = raw.resolve()
