@@ -141,6 +141,12 @@ def _bundle_root(path: Path) -> Path:
             return path
         nested = path / "handoff"
         if (nested / "handoff.json").is_file():
+            try:
+                nested.resolve().relative_to(path)
+            except ValueError as exc:
+                raise ResearchError(
+                    f"{path}: handoff directory escapes the workspace ({nested})"
+                ) from exc
             return nested
     raise ResearchError(
         f"{path}: no handoff.json (run `researcher-python handoff <workspace> --out <dir>`)"
@@ -150,7 +156,7 @@ def _bundle_root(path: Path) -> Path:
 def load_handoff(path: str | Path) -> Handoff:
     """Read and validate a handoff bundle."""
     root = _bundle_root(Path(path)).resolve()
-    manifest_path = root / "handoff.json"
+    manifest_path = _contained_path(root, "handoff.json", field="manifest")
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
