@@ -314,7 +314,7 @@ def edit_file(
                 text,
                 heading,
                 content,
-                level=level or 2,
+                level=2 if level is None else level,
                 after=after,
                 before=before,
             )
@@ -326,7 +326,7 @@ def edit_file(
             text,
             heading,
             content,
-            level=level or 2,
+            level=2 if level is None else level,
             after=after,
             before=before,
         )

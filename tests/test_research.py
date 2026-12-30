@@ -127,6 +127,20 @@ def test_load_handoff_rejects_symlinked_nested_handoff_dir(
         research_mod.load_handoff(workspace)
 
 
+def test_attach_rejects_symlink_loop_inside_the_bundle(
+    tmp_path: Path, make_paper, corpus: Path
+) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    (bundle / "README.md").unlink()
+    (bundle / "README.md").symlink_to(bundle / "README.md")
+
+    paper = make_paper("alpha")
+    handoff = research_mod.load_handoff(bundle)
+    with pytest.raises(research_mod.ResearchError, match="cannot resolve"):
+        research_mod.attach_to_paper(paper, handoff)
+
+
 def test_attach_wires_two_bibliographies(make_paper, corpus: Path) -> None:
     paper = make_paper("alpha")
     handoff = research_mod.load_handoff(FIXTURE)

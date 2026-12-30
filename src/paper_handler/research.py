@@ -120,8 +120,13 @@ class Handoff:
 
 def _contained_path(root: Path, relative: str, *, field: str) -> Path:
     """Resolve *relative* inside *root*, rejecting paths that escape it."""
-    base = root.resolve()
-    candidate = (base / relative).resolve()
+    try:
+        base = root.resolve()
+        candidate = (base / relative).resolve()
+    except (OSError, RuntimeError) as exc:
+        raise ResearchError(
+            f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+        ) from exc
     try:
         candidate.relative_to(base)
     except ValueError as exc:

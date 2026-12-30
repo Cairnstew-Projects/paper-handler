@@ -189,7 +189,7 @@ def run(stdin: TextIO | None = None, stdout: TextIO | None = None, *, debug: boo
         raw = source.readline(MAX_REQUEST_CHARS + 1)
         if not raw:
             break
-        if len(raw) > MAX_REQUEST_CHARS:
+        if len(raw) > MAX_REQUEST_CHARS and not raw.endswith("\n"):
             while not raw.endswith("\n"):
                 raw = source.readline(MAX_REQUEST_CHARS + 1)
                 if not raw:

@@ -377,6 +377,17 @@ def test_run_rejects_oversized_requests(monkeypatch) -> None:
     assert lines[1]["result"] == {}
 
 
+def test_run_accepts_requests_at_the_size_limit(monkeypatch) -> None:
+    request = '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+    monkeypatch.setattr(server, "MAX_REQUEST_CHARS", len(request))
+    source = io.StringIO(request + "\n")
+    sink = io.StringIO()
+    server.run(source, sink)
+    lines = [json.loads(line) for line in sink.getvalue().splitlines()]
+    assert len(lines) == 1
+    assert lines[0]["result"] == {}
+
+
 def test_stdio_subprocess_is_clean(make_paper, corpus: Path) -> None:
     """The packaged entry point must emit only JSON-RPC on stdout."""
     make_paper("alpha")

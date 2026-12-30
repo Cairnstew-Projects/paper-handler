@@ -125,6 +125,14 @@ def test_insert_section_rejects_invalid_level() -> None:
             documents.insert_section(TEXT, "Bad", "body", level=level)
 
 
+def test_edit_file_insert_rejects_invalid_level(tmp_path: Path) -> None:
+    path = tmp_path / "index.qmd"
+    path.write_text(TEXT, encoding="utf-8")
+    for level in (0, 7):
+        with pytest.raises(documents.DocumentError, match="level"):
+            documents.edit_file(path, "Bad", "body", mode="insert", level=level)
+
+
 def test_insert_duplicate_heading_errors() -> None:
     with pytest.raises(documents.DocumentError, match="already exists"):
         documents.insert_section(TEXT, "Method", "duplicate")
