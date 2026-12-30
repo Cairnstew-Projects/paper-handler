@@ -123,18 +123,27 @@ def _contained_path(root: Path, relative: str, *, field: str) -> Path:
     """Resolve *relative* inside *root*, rejecting paths that escape it."""
     try:
         base = root.resolve()
-        raw = base / relative
-        try:
-            # stat() follows symlinks and surfaces ELOOP for symlink cycles
-            # that pathlib.resolve() silently leaves in place.
-            raw.stat()
-        except OSError as exc:
-            if exc.errno == errno.ELOOP:
-                raise ResearchError(
-                    f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
-                ) from exc
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ResearchError(
+            f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+        ) from exc
+    raw = base / relative
+    try:
+        # stat() follows symlinks and surfaces ELOOP for symlink cycles
+        # that pathlib.resolve() silently leaves in place.
+        raw.stat()
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ResearchError(
+                f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+            ) from exc
+    except ValueError as exc:
+        raise ResearchError(
+            f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
+        ) from exc
+    try:
         candidate = raw.resolve()
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, ValueError) as exc:
         raise ResearchError(
             f"{root / 'handoff.json'}: cannot resolve {field} ({relative!r}): {exc}"
         ) from exc
@@ -150,9 +159,12 @@ def _contained_path(root: Path, relative: str, *, field: str) -> Path:
 def _bundle_root(path: Path) -> Path:
     """Accept a bundle directory, a handoff.json, or a workspace/handoff dir."""
     raw = Path(path).expanduser()
-    if raw.is_file() and raw.name == "handoff.json":
-        return raw.parent
-    path = raw.resolve()
+    try:
+        if raw.is_file() and raw.name == "handoff.json":
+            return raw.parent
+        path = raw.resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ResearchError(f"{raw}: cannot resolve path: {exc}") from exc
     if path.is_file() and path.name == "handoff.json":
         return path.parent
     if path.is_dir():
@@ -161,7 +173,13 @@ def _bundle_root(path: Path) -> Path:
         nested = path / "handoff"
         if (nested / "handoff.json").is_file():
             try:
-                nested.resolve().relative_to(path)
+                nested_path = nested.resolve()
+            except (OSError, RuntimeError, ValueError) as exc:
+                raise ResearchError(
+                    f"{path}: cannot resolve handoff directory ({nested}): {exc}"
+                ) from exc
+            try:
+                nested_path.relative_to(path)
             except ValueError as exc:
                 raise ResearchError(
                     f"{path}: handoff directory escapes the workspace ({nested})"
