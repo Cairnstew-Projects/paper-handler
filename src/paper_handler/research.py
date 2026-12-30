@@ -138,7 +138,10 @@ def _contained_path(root: Path, relative: str, *, field: str) -> Path:
 
 def _bundle_root(path: Path) -> Path:
     """Accept a bundle directory, a handoff.json, or a workspace/handoff dir."""
-    path = Path(path).expanduser().resolve()
+    raw = Path(path).expanduser()
+    if raw.is_file() and raw.name == "handoff.json":
+        return raw.parent
+    path = raw.resolve()
     if path.is_file() and path.name == "handoff.json":
         return path.parent
     if path.is_dir():

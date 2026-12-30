@@ -114,6 +114,8 @@ def test_load_handoff_rejects_symlinked_manifest_escaping_the_bundle(
 
     with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
         research_mod.load_handoff(bundle)
+    with pytest.raises(research_mod.ResearchError, match="escapes the bundle"):
+        research_mod.load_handoff(bundle / "handoff.json")
 
 
 def test_load_handoff_rejects_symlinked_nested_handoff_dir(
