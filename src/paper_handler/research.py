@@ -118,6 +118,19 @@ class Handoff:
         return self.by_title.get(_normal_title(raw))
 
 
+def _contained_path(root: Path, relative: str, *, field: str) -> Path:
+    """Resolve *relative* inside *root*, rejecting paths that escape it."""
+    base = root.resolve()
+    candidate = (base / relative).resolve()
+    try:
+        candidate.relative_to(base)
+    except ValueError as exc:
+        raise ResearchError(
+            f"{base / 'handoff.json'}: {field} escapes the bundle ({relative!r})"
+        ) from exc
+    return candidate
+
+
 def _bundle_root(path: Path) -> Path:
     """Accept a bundle directory, a handoff.json, or a workspace/handoff dir."""
     path = Path(path).expanduser().resolve()
@@ -183,14 +196,7 @@ def load_handoff(path: str | Path) -> Handoff:
             raise ResearchError(
                 f"{manifest_path}: files.{name} must be a non-empty string"
             )
-        candidate = (root / relative).resolve()
-        try:
-            candidate.relative_to(root)
-        except ValueError as exc:
-            raise ResearchError(
-                f"{manifest_path}: files.{name} escapes the bundle ({relative!r})"
-            ) from exc
-        return candidate
+        return _contained_path(root, relative, field=f"files.{name}")
 
     papers_path = file_for("papers", "papers.json")
     map_path = file_for("citation_map", "citation-map.json")
@@ -375,7 +381,7 @@ def attach_to_paper(paper_dir: Path, handoff: Handoff) -> dict[str, Any]:
     target.mkdir(parents=True, exist_ok=True)
     copied: list[str] = []
     for name in BUNDLE_FILES:
-        source = handoff.root / name
+        source = _contained_path(handoff.root, name, field=f"files.{name}")
         if source.is_file():
             shutil.copyfile(source, target / name)
             copied.append(name)

@@ -138,6 +138,13 @@ def test_render_timeout_raises(
         render_captured(paper, engine="typst")
 
 
+def test_unknown_engine_raises_render_error(make_paper, corpus: Path) -> None:
+    make_paper("alpha")
+    paper = project.discover(corpus / "papers")[0]
+    with pytest.raises(RenderError, match="unknown engine"):
+        render_paper(paper, engine="bogus")
+
+
 def test_render_report_counts() -> None:
     report = render_mod.RenderReport()
     assert report.ok and report.count == 0

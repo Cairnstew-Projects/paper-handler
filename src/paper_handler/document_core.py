@@ -256,6 +256,8 @@ def insert_section(
     front matter), which is how front matter such as a declaration is placed
     ahead of the first existing section.  Passing both anchors is an error.
     """
+    if not 1 <= level <= 6:
+        raise DocumentError("level must be between 1 and 6")
     if after is not None and before is not None:
         raise DocumentError("pass either after or before, not both")
     if any(_norm(s.heading) == _norm(heading) for s in parse_sections(text)):

@@ -119,6 +119,12 @@ def test_insert_section_after_anchor_and_at_end() -> None:
     assert at_end.rstrip().endswith("Done.")
 
 
+def test_insert_section_rejects_invalid_level() -> None:
+    for level in (0, 7):
+        with pytest.raises(documents.DocumentError, match="level"):
+            documents.insert_section(TEXT, "Bad", "body", level=level)
+
+
 def test_insert_duplicate_heading_errors() -> None:
     with pytest.raises(documents.DocumentError, match="already exists"):
         documents.insert_section(TEXT, "Method", "duplicate")

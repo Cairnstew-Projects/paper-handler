@@ -265,18 +265,13 @@ def paper_meta_get(args: dict[str, Any]) -> dict[str, Any]:
     ),
 )
 def paper_meta_set(args: dict[str, Any]) -> dict[str, Any]:
-    import yaml
-
     from paper_handler import frontmatter
 
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
     key = str_arg(args, "key", required=True)
     value = str_arg(args, "value", required=True)
-    try:
-        parsed: Any = yaml.safe_load(value)
-    except yaml.YAMLError:
-        parsed = value
+    parsed: Any = frontmatter.parse_value(value)
     meta = frontmatter.read(item.entry)
     meta[key] = parsed
     frontmatter.write(item.entry, meta)

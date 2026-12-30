@@ -103,6 +103,14 @@ def test_title_defaults_to_title_cased_name(corpus: Path) -> None:
     assert result.paper.title == "Deep Learning 101"
 
 
+def test_rejects_unknown_engine(corpus: Path) -> None:
+    from paper_handler.scaffold import ScaffoldError
+
+    config = Config(papers_dir=corpus / "papers")
+    with pytest.raises(ScaffoldError, match="unknown engine"):
+        scaffold("x", config, engine="bogus")
+
+
 def test_rejects_unsafe_names(corpus: Path) -> None:
     from paper_handler.scaffold import ScaffoldError
 

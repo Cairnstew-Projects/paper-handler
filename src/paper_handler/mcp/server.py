@@ -27,6 +27,8 @@ from paper_handler.mcp.registry import ToolSpec, get_tool, tool_specs
 
 LATEST_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
+#: Maximum characters accepted for one JSON-RPC line.
+MAX_REQUEST_CHARS = 1_000_000
 
 INSTRUCTIONS = (
     "Academic paper tools. Start with paper_list or paper_context. Responses are "
@@ -183,16 +185,26 @@ def run(stdin: TextIO | None = None, stdout: TextIO | None = None, *, debug: boo
     """Serve newline-delimited JSON-RPC until EOF."""
     source = stdin or sys.stdin
     sink = stdout or sys.stdout
-    for raw in source:
-        line = raw.strip()
-        if not line:
-            continue
-        try:
-            message = json.loads(line)
-        except json.JSONDecodeError:
-            response: dict[str, Any] | None = _error(None, -32700, "parse error")
+    while True:
+        raw = source.readline(MAX_REQUEST_CHARS + 1)
+        if not raw:
+            break
+        if len(raw) > MAX_REQUEST_CHARS:
+            while not raw.endswith("\n"):
+                raw = source.readline(MAX_REQUEST_CHARS + 1)
+                if not raw:
+                    break
+            response: dict[str, Any] | None = _error(None, -32600, "request too large")
         else:
-            response = handle(message, debug=debug)
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                message = json.loads(line)
+            except json.JSONDecodeError:
+                response = _error(None, -32700, "parse error")
+            else:
+                response = handle(message, debug=debug)
         if response is None:
             continue
         sink.write(compact(response) + "\n")

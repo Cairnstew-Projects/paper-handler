@@ -264,6 +264,17 @@ def test_render_without_quarto_is_a_tool_error(make_paper, corpus: Path, no_tool
     assert "not on PATH" in response["result"]["content"][0]["text"]
 
 
+def test_render_and_new_reject_unknown_engine(make_paper, corpus: Path) -> None:
+    make_paper("alpha")
+    rendered = call("paper_render", {"name": "alpha", "engine": "bogus"})
+    assert rendered["result"]["isError"] is True
+    assert "unknown engine" in rendered["result"]["content"][0]["text"]
+
+    created = call("paper_new", {"name": "fresh", "engine": "bogus"})
+    assert created["result"]["isError"] is True
+    assert "unknown engine" in created["result"]["content"][0]["text"]
+
+
 def test_render_rejects_name_and_all(make_paper, corpus: Path) -> None:
     make_paper("alpha")
     response = call("paper_render", {"name": "alpha", "all": True})
@@ -352,6 +363,18 @@ def test_run_reports_parse_errors_and_keeps_going() -> None:
     assert lines[0]["result"] == {}
     assert lines[1]["error"]["code"] == -32700
     assert lines[2]["result"] == {}
+
+
+def test_run_rejects_oversized_requests(monkeypatch) -> None:
+    monkeypatch.setattr(server, "MAX_REQUEST_CHARS", 60)
+    source = io.StringIO("x" * 100 + "\n" + '{"jsonrpc":"2.0","id":1,"method":"ping"}\n')
+    sink = io.StringIO()
+    server.run(source, sink)
+    lines = [json.loads(line) for line in sink.getvalue().splitlines()]
+    assert len(lines) == 2
+    assert lines[0]["error"]["code"] == -32600
+    assert "too large" in lines[0]["error"]["message"]
+    assert lines[1]["result"] == {}
 
 
 def test_stdio_subprocess_is_clean(make_paper, corpus: Path) -> None:
