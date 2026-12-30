@@ -209,10 +209,7 @@ def paper_doctor(_args: dict[str, Any]) -> dict[str, Any]:
     schema({"path": {"type": "string"}}, ["path"]),
 )
 def paper_open_corpus(args: dict[str, Any]) -> dict[str, Any]:
-    try:
-        current = open_corpus(str_arg(args, "path", required=True))
-    except ToolError:
-        raise
+    current = open_corpus(str_arg(args, "path", required=True))
     papers = project.discover(current.corpus)
     return {
         "ok": True,

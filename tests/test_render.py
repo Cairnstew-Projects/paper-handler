@@ -35,7 +35,7 @@ def fake_quarto(monkeypatch: pytest.MonkeyPatch) -> dict:
 
     monkeypatch.setattr(render_mod, "require", lambda name: QUARTO)
 
-    def fake_run(command, cwd=None, check=False, timeout=None):  # noqa: ANN001
+    def fake_run(command, cwd=None, check=False, timeout=None):
         calls.append({"command": command, "cwd": cwd, "timeout": timeout})
         return _Result(codes.pop(0) if codes else 0)
 
@@ -128,7 +128,7 @@ def test_render_timeout_raises(
     paper = project.discover(corpus / "papers")[0]
     monkeypatch.setattr(render_mod, "require", lambda name: QUARTO)
 
-    def fake_run(command, cwd=None, check=False, timeout=None, **kwargs):  # noqa: ANN001
+    def fake_run(command, cwd=None, check=False, timeout=None, **kwargs):
         raise subprocess.TimeoutExpired(command, timeout)
 
     monkeypatch.setattr(render_mod.subprocess, "run", fake_run)
