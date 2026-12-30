@@ -75,7 +75,17 @@ def _current_entry(explicit: Path | None) -> Path:
     )
 
 
-@click.group(context_settings={"help_option_names": ["-h", "--help"]})
+class _CleanErrorGroup(click.Group):
+    """Report document and front-matter errors without a Python traceback."""
+
+    def invoke(self, ctx: click.Context):
+        try:
+            return super().invoke(ctx)
+        except (documents.DocumentError, FrontMatterError) as exc:
+            raise click.ClickException(str(exc)) from exc
+
+
+@click.group(cls=_CleanErrorGroup, context_settings={"help_option_names": ["-h", "--help"]})
 @click.version_option(__version__, prog_name="paper-handler")
 @click.option(
     "--config",

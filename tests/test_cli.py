@@ -135,6 +135,42 @@ def test_missing_explicit_target_is_a_clean_error(
     assert "Traceback" not in text
 
 
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (
+            "---\ntitle: [unclosed\n---\n\n## Introduction\n\nBody.\n",
+            "invalid YAML front matter",
+        ),
+        (
+            "---\ntitle: Unclosed\n\n## Introduction\n\nBody.\n",
+            "never closed",
+        ),
+    ],
+)
+@pytest.mark.parametrize("command", ["lint", "outline", "export"])
+def test_malformed_front_matter_is_a_clean_error(
+    make_paper,
+    runner: CliRunner,
+    corpus: Path,
+    command: str,
+    content: str,
+    message: str,
+) -> None:
+    directory = make_paper("alpha")
+    (directory / "index.qmd").write_text(content, encoding="utf-8")
+
+    args = [command, str(directory)]
+    if command == "export":
+        args.extend(["--out", str(corpus / "alpha.md")])
+    result = runner.invoke(cli, args)
+
+    assert result.exit_code == 1
+    text = output_of(result)
+    assert message in text
+    assert "Traceback" not in text
+
+
 def test_new_rejects_unknown_template(runner: CliRunner, corpus: Path) -> None:
     result = runner.invoke(cli, ["new", "x", "--template", "nope"])
     assert result.exit_code == 1
