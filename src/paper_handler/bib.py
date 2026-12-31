@@ -48,8 +48,12 @@ def keys(path: Path) -> list[str]:
     return _ENTRY.findall(Path(path).read_text(encoding="utf-8"))
 
 
-def check(path: Path) -> list[str]:
-    """Return a list of problems; an empty list means the file looks usable."""
+def check(path: Path, *, known: dict[str, Path] | None = None) -> list[str]:
+    """Return a list of problems; an empty list means the file looks usable.
+
+    Pass a shared ``known`` mapping to also flag citation keys that another
+    bibliography in the same paper already defines.
+    """
     path = Path(path)
     if not path.is_file():
         return [f"{path}: no such file"]
@@ -85,5 +89,15 @@ def check(path: Path) -> list[str]:
     for key, count in sorted(seen.items()):
         if count > 1:
             problems.append(f"{path}: duplicate citation key {key!r} ({count} times)")
+
+    if known is not None:
+        for key in sorted(seen):
+            previous = known.get(key)
+            if previous is None:
+                known[key] = path
+            elif previous != path:
+                problems.append(
+                    f"{path}: duplicate citation key {key!r} (also in {previous})"
+                )
 
     return problems

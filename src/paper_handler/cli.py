@@ -795,8 +795,9 @@ def bib_check(file: Path | None) -> None:
         targets = documents.bibliography_paths(entry) or [entry.parent / "references.bib"]
 
     failed = False
+    known: dict[str, Path] = {}
     for target in targets:
-        problems = bib_mod.check(target)
+        problems = bib_mod.check(target, known=known)
         if not problems:
             click.echo(f"{target}: ok ({len(bib_mod.keys(target))} entries)")
             continue
