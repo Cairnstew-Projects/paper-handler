@@ -382,6 +382,26 @@ def test_bib_check_reports_problems(
     assert "unbalanced braces" in output_of(result)
 
 
+def test_bib_check_reports_duplicate_keys_across_bibliographies(
+    make_paper, runner: CliRunner, corpus: Path, monkeypatch
+) -> None:
+    directory = make_paper("alpha")
+    research = directory / "research"
+    research.mkdir()
+    (research / "references.bib").write_text(
+        "@article{a2024,\n  author = {B},\n  title = {Again},\n  year = {2024},\n}\n",
+        encoding="utf-8",
+    )
+    meta = fm.read(directory / "index.qmd")
+    meta["bibliography"] = ["references.bib", "research/references.bib"]
+    fm.write(directory / "index.qmd", meta)
+    monkeypatch.chdir(directory)
+
+    result = runner.invoke(cli, ["bib", "check"])
+    assert result.exit_code == 1
+    assert "duplicate citation key 'a2024'" in output_of(result)
+
+
 def test_config_flag_selects_file(runner: CliRunner, corpus: Path, tmp_path: Path) -> None:
     chosen = tmp_path / "alt.toml"
     chosen.write_text('engine = "latex"\npapers_dir = "alt-papers"\n', encoding="utf-8")

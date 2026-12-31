@@ -66,6 +66,21 @@ def test_check_duplicate_keys(tmp_path: Path) -> None:
     assert any("duplicate citation key 'alpha2024'" in p for p in bib.check(path))
 
 
+def test_check_duplicate_keys_across_files(tmp_path: Path) -> None:
+    first = tmp_path / "references.bib"
+    second = tmp_path / "research.bib"
+    first.write_text(VALID, encoding="utf-8")
+    second.write_text("@article{alpha2024,\n  title = {Again},\n}\n", encoding="utf-8")
+
+    known: dict[str, Path] = {}
+    assert bib.check(first, known=known) == []
+    problems = bib.check(second, known=known)
+    assert any(
+        "duplicate citation key 'alpha2024'" in problem and str(first) in problem
+        for problem in problems
+    )
+
+
 def test_check_ignores_braces_in_comments(tmp_path: Path) -> None:
     # A comment containing a stray brace must not trip the balance check.
     path = tmp_path / "references.bib"

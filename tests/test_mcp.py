@@ -257,6 +257,26 @@ def test_bib_check_and_init(make_paper, corpus: Path) -> None:
     assert (directory / "references.bib").is_file()
 
 
+def test_bib_check_flags_duplicate_keys_across_bibliographies(
+    make_paper, corpus: Path
+) -> None:
+    directory = make_paper("alpha")
+    research = directory / "research"
+    research.mkdir()
+    (research / "references.bib").write_text(
+        "@article{a2024,\n  author = {B},\n  title = {Again},\n  year = {2024},\n}\n",
+        encoding="utf-8",
+    )
+    meta = fm.read(directory / "index.qmd")
+    meta["bibliography"] = ["references.bib", "research/references.bib"]
+    fm.write(directory / "index.qmd", meta)
+
+    checked = payload(call("paper_bib_check", {"name": "alpha"}))
+    assert checked["ok"] is False
+    assert len(checked["files"]) == 2
+    assert any("duplicate citation key 'a2024'" in problem for problem in checked["problems"])
+
+
 def test_render_without_quarto_is_a_tool_error(make_paper, corpus: Path, no_tools: Path) -> None:
     make_paper("alpha")
     response = call("paper_render", {"name": "alpha"})

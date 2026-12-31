@@ -123,7 +123,7 @@ $ pip install .
 | `paper-handler lint TARGET` | Placeholders, heading jumps, long prose, undefined citations, readability. Exits 1 on errors. |
 | `paper-handler meta get\|set KEY` | Read or edit YAML front matter. `set` parses YAML, so `set year 2026` stores a number. |
 | `paper-handler templates list\|add` | Built-in and corpus templates; `add` installs a Quarto journal template. |
-| `paper-handler bib init\|check` | Starter `references.bib`, and a structural check of every bibliography the paper declares (brace balance, duplicate keys). |
+| `paper-handler bib init\|check` | Starter `references.bib`, and a structural check of every bibliography the paper declares (brace balance, duplicate keys within or across files). |
 | `paper-handler research import HANDOFF --paper NAME` | Create a paper from a researcher-python handoff bundle. |
 | `paper-handler research context TARGET` | Counts, screening state, core papers and citation keys. |
 | `paper-handler research status TARGET` | A handoff or imported paper's counts. |
@@ -250,7 +250,7 @@ ask for one section.
 | `paper_render` | Render and get the PDF path, size, output mtime and a short failure tail. |
 | `paper_export` | Export to Markdown (banner + content hash) or check an existing export is current. |
 | `paper_meta_get` / `paper_meta_set` | Read or edit front matter. |
-| `paper_bib_check` / `paper_bib_init` | Check every declared bibliography (brace balance, duplicate keys); create a starter `references.bib`. |
+| `paper_bib_check` / `paper_bib_init` | Check every declared bibliography (brace balance, duplicate keys within or across files); create a starter `references.bib`. |
 | `paper_templates` / `paper_doctor` | Discover templates; doctor probes the tools and runs an HTML smoke render. |
 | `paper_open_corpus` / `paper_close_corpus` | Pin a corpus for the session (for a server launched outside one). |
 | `paper_research_import` | Scaffold a paper from a researcher-python handoff. |
