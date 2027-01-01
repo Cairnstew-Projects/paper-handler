@@ -223,7 +223,7 @@ def int_arg(
 ) -> int | None:
     value = args.get(key, default)
     if value is None:
-        return None
+        return default
     if isinstance(value, bool) or not isinstance(value, int):
         raise ToolError(f"{key} must be an integer")
     if minimum is not None and value < minimum:
