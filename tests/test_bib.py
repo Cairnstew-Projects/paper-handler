@@ -44,6 +44,14 @@ def test_entries_keeps_nested_braces_in_body() -> None:
     assert "{Nested}" in found[0][1]
 
 
+def test_entries_finds_inline_and_bom_prefixed_entries() -> None:
+    text = "\ufeff@article{a, title = {A}} @book{b, year = {2020}}\n"
+    found = bib.entries(text)
+    assert [key for key, _ in found] == ["a", "b"]
+    assert "title = {A}" in found[0][1]
+    assert "year = {2020}" in found[1][1]
+
+
 def test_check_accepts_valid_file(tmp_path: Path) -> None:
     path = tmp_path / "references.bib"
     path.write_text(VALID, encoding="utf-8")

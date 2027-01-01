@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 #: `@type{key,` — the only shape we need to recognise to find keys.
-_ENTRY = re.compile(r"^\s*@\w+\s*\{\s*([^,\s{}]*)\s*,", re.MULTILINE)
+_ENTRY = re.compile(r"(?:^|\})\s*@\w+\s*\{\s*([^,\s{}]*)\s*,", re.MULTILINE)
 
 STARTER = """\
 % references.bib — started by `paper-handler bib init`.
@@ -45,6 +45,7 @@ def init(path: Path, *, overwrite: bool = False) -> Path:
 
 def entries(text: str) -> list[tuple[str, str]]:
     """Return ``(key, body)`` pairs for each entry in *text*."""
+    text = text.removeprefix("\ufeff")
     found: list[tuple[str, str]] = []
     for match in _ENTRY.finditer(text):
         start = match.end()
