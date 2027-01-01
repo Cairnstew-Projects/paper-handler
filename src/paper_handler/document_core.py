@@ -392,7 +392,7 @@ def citations(text: str) -> list[str]:
     seen: dict[str, None] = {}
     for match in CITATION_RE.finditer(strip_code(text)):
         key = match.group(1).rstrip(".,;:")
-        if (key[:1].lower() + key[1:]).startswith(_CROSSREF_PREFIXES):
+        if key.lower().startswith(_CROSSREF_PREFIXES):
             continue
         seen.setdefault(key, None)
     return list(seen)
