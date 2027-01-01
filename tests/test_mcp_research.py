@@ -82,6 +82,16 @@ def test_import_context_and_cite(corpus: Path) -> None:
     assert brief["truncated"] is False
     assert len(json.dumps(brief)) < 1200 * 4
 
+    empty = payload(
+        call(
+            "paper_research_context",
+            {"name": "alpha", "max_papers": 0, "max_keys": 0},
+        )
+    )
+    assert empty["papers"] == []
+    assert empty["keys"] == []
+    assert empty["key_count"] == 2
+
     by_id = payload(
         call("paper_cite_key", {"name": "alpha", "identifier": "10.5555/attention.2020"})
     )

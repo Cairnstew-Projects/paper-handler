@@ -95,7 +95,7 @@ def paper_context(args: dict[str, Any]) -> dict[str, Any]:
             "note": "call paper_research_context for citation keys and core papers",
         }
 
-    budget = int_arg(args, "budget", 1200) or 1200
+    budget = int_arg(args, "budget", 1200, minimum=1)
     truncated = False
     if len(compact(data)) > budget * 4:
         data.pop("readability", None)
@@ -151,7 +151,9 @@ def paper_read_section(args: dict[str, Any]) -> dict[str, Any]:
     except documents.DocumentError as exc:
         raise ToolError(str(exc)) from exc
     body = documents.body_of(text, section).strip("\n")
-    clipped, was_clipped = truncate(body, int_arg(args, "max_tokens", 1200))
+    clipped, was_clipped = truncate(
+        body, int_arg(args, "max_tokens", 1200, minimum=1)
+    )
     return {
         "paper": item.name,
         "heading": section.heading,

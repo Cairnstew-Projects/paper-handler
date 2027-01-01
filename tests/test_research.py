@@ -50,6 +50,18 @@ def test_newer_schema_is_rejected(tmp_path: Path) -> None:
         research_mod.load_handoff(bundle)
 
 
+def test_non_integer_export_schema_is_rejected(tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE, bundle)
+    papers_file = bundle / "papers.json"
+    papers = json.loads(papers_file.read_text())
+    papers["schema_version"] = "1"
+    papers_file.write_text(json.dumps(papers))
+
+    with pytest.raises(research_mod.ResearchError, match="must be an integer"):
+        research_mod.load_handoff(bundle)
+
+
 def test_handoff_files_cannot_escape_the_bundle(tmp_path: Path) -> None:
     bundle = tmp_path / "bundle"
     shutil.copytree(FIXTURE, bundle)

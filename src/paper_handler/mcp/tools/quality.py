@@ -36,7 +36,7 @@ def paper_lint(args: dict[str, Any]) -> dict[str, Any]:
     current = session()
     item = paper_or_single(str_arg(args, "name") or None, current)
     report = documents.lint(text_of(item), bib_paths(item))
-    limit = int_arg(args, "max_issues", 15) or 15
+    limit = int_arg(args, "max_issues", 15, minimum=0)
     issues = report["issues"]
     report["issues"] = issues[:limit]
     report["omitted"] = max(0, len(issues) - limit)

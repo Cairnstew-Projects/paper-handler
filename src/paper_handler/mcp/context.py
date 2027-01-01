@@ -176,8 +176,10 @@ def compact(data: Any) -> str:
 
 def truncate(text: str, max_tokens: int | None) -> tuple[str, bool]:
     """Trim *text* to roughly *max_tokens* (4 characters per token)."""
-    if max_tokens is None or max_tokens <= 0:
+    if max_tokens is None:
         return text, False
+    if max_tokens <= 0:
+        raise ValueError("max_tokens must be positive")
     limit = max_tokens * 4
     if len(text) <= limit:
         return text, False
@@ -213,11 +215,17 @@ def bool_arg(args: Mapping[str, Any], key: str, default: bool = False) -> bool:
 
 
 def int_arg(
-    args: Mapping[str, Any], key: str, default: int | None = None
+    args: Mapping[str, Any],
+    key: str,
+    default: int | None = None,
+    *,
+    minimum: int | None = None,
 ) -> int | None:
     value = args.get(key, default)
     if value is None:
-        return None
+        return default
     if isinstance(value, bool) or not isinstance(value, int):
         raise ToolError(f"{key} must be an integer")
+    if minimum is not None and value < minimum:
+        raise ToolError(f"{key} must be at least {minimum}")
     return value

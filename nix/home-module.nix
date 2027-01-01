@@ -30,15 +30,19 @@
 let
   cfg = config.my.programs.paper-handler;
 
-  toolchain = pkgs.callPackage ./toolchain.nix {
-    engine = cfg.engine;
-    inherit (cfg)
-      texliveScheme
-      extraTexlivePackages
-      notebook
-      extraTools
-      ;
-  };
+  toolchain =
+    if cfg.toolchainPackage != null then
+      cfg.toolchainPackage
+    else
+      pkgs.callPackage ./toolchain.nix {
+        engine = cfg.engine;
+        inherit (cfg)
+          texliveScheme
+          extraTexlivePackages
+          notebook
+          extraTools
+          ;
+      };
 
   toml = import ./toml.nix { inherit lib; };
 

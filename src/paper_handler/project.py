@@ -177,7 +177,7 @@ def find_entry(directory: Path) -> Path | None:
 def _build(directory: Path, entry: Path, name: str) -> Paper:
     try:
         meta = frontmatter.read(entry)
-    except (frontmatter.FrontMatterError, OSError):
+    except (frontmatter.FrontMatterError, OSError, UnicodeDecodeError):
         # A broken front matter block should not make the paper invisible;
         # it will surface when the paper is rendered.
         meta = {}
