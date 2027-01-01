@@ -262,14 +262,13 @@ def load_handoff(path: str | Path) -> Handoff:
     if not isinstance(envelope, dict) or not isinstance(envelope.get("papers"), list):
         raise ResearchError(f"{papers_path}: expected an object with a 'papers' list")
     envelope_version = envelope.get("schema_version")
-    if (
-        not isinstance(envelope_version, bool)
-        and isinstance(envelope_version, int)
-        and envelope_version > 1
-    ):
-        raise ResearchError(
-            f"{papers_path}: export schema {envelope_version} is newer than supported (1)"
-        )
+    if envelope_version is not None:
+        if isinstance(envelope_version, bool) or not isinstance(envelope_version, int):
+            raise ResearchError(f"{papers_path}: 'schema_version' must be an integer")
+        if envelope_version > 1:
+            raise ResearchError(
+                f"{papers_path}: export schema {envelope_version} is newer than supported (1)"
+            )
 
     try:
         citation_map = json.loads(map_path.read_text(encoding="utf-8"))

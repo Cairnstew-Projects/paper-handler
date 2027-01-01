@@ -55,6 +55,8 @@ def parse(text: str) -> dict[str, Any]:
         data = yaml.safe_load("\n".join(body))
     except yaml.YAMLError as exc:
         raise FrontMatterError(f"invalid YAML front matter: {exc}") from exc
+    except RecursionError as exc:
+        raise FrontMatterError("invalid YAML front matter: nesting is too deep") from exc
     if data is None:
         return {}
     if not isinstance(data, dict):
@@ -66,7 +68,7 @@ def parse_value(value: str) -> Any:
     """Parse a front-matter value as YAML, falling back to the raw string."""
     try:
         return yaml.safe_load(value)
-    except yaml.YAMLError:
+    except (yaml.YAMLError, RecursionError):
         return value
 
 

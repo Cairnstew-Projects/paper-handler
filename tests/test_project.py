@@ -42,6 +42,17 @@ def test_discover_directories_and_loose_qmd(make_paper, corpus: Path) -> None:
     assert by_name["draft-only"].dir == corpus / "papers"
 
 
+def test_discover_tolerates_non_utf8_entry(tmp_path: Path) -> None:
+    papers = tmp_path / "papers"
+    directory = papers / "broken"
+    directory.mkdir(parents=True)
+    (directory / "index.qmd").write_bytes(b"---\ntitle: \xff\n---\nbody\n")
+
+    found = project.discover(papers)
+    assert [paper.name for paper in found] == ["broken"]
+    assert found[0].title == "index"
+
+
 def test_main_qmd_is_a_fallback_entry(tmp_path: Path) -> None:
     directory = tmp_path / "paper"
     directory.mkdir()

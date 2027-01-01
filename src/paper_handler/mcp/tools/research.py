@@ -89,10 +89,10 @@ def paper_research_context(args: dict[str, Any]) -> dict[str, Any]:
         raise ToolError(f"{item.name}: no research/handoff.json attached")
     data = research_mod.brief(
         handoff,
-        max_papers=int_arg(args, "max_papers", 10) or 10,
-        max_keys=int_arg(args, "max_keys", 60) or 60,
+        max_papers=int_arg(args, "max_papers", 10, minimum=0),
+        max_keys=int_arg(args, "max_keys", 60, minimum=0),
     )
-    budget = int_arg(args, "budget", 1200) or 1200
+    budget = int_arg(args, "budget", 1200, minimum=1)
     truncated = False
     if len(compact(data)) > budget * 4:
         data["papers"] = data["papers"][:5]

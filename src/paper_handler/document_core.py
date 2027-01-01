@@ -376,7 +376,7 @@ def bibliography_paths(entry: Path) -> list[Path]:
     entry = Path(entry)
     try:
         meta = frontmatter.read(entry)
-    except (frontmatter.FrontMatterError, OSError):
+    except (frontmatter.FrontMatterError, OSError, UnicodeDecodeError):
         meta = {}
     raw = meta.get("bibliography")
     declared: list[str] = []

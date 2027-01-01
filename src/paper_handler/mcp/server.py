@@ -104,7 +104,7 @@ def handle(message: Any, *, debug: bool = False) -> dict[str, Any] | None:
     has_id = "id" in message
     request_id = message.get("id")
     method = message.get("method")
-    params = message.get("params") or {}
+    params = message.get("params", {})
     if not isinstance(params, dict):
         return _error(request_id, -32602, "params must be an object") if has_id else None
 

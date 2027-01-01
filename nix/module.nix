@@ -38,15 +38,19 @@ let
   # ── Toolchain ─────────────────────────────────────────────────────────────
   # Built from nix/toolchain.nix with the module's own knobs, so a host does
   # not need the overlay just to get a working `quarto`.
-  toolchain = pkgs.callPackage ./toolchain.nix {
-    engine = cfg.engine;
-    inherit (cfg)
-      texliveScheme
-      extraTexlivePackages
-      notebook
-      extraTools
-      ;
-  };
+  toolchain =
+    if cfg.toolchainPackage != null then
+      cfg.toolchainPackage
+    else
+      pkgs.callPackage ./toolchain.nix {
+        engine = cfg.engine;
+        inherit (cfg)
+          texliveScheme
+          extraTexlivePackages
+          notebook
+          extraTools
+          ;
+      };
 
   # ── TOML rendering ────────────────────────────────────────────────────────
   toml = import ./toml.nix { inherit lib; };

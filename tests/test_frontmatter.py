@@ -89,3 +89,10 @@ def test_read_write_file(tmp_path) -> None:
     fm.write(path, {"title": "Replaced"})
     assert fm.read(path) == {"title": "Replaced"}
     assert path.read_text(encoding="utf-8").endswith(BODY)
+
+
+def test_deeply_nested_yaml_is_reported_not_raises_recursion_error() -> None:
+    with pytest.raises(fm.FrontMatterError, match="nesting is too deep"):
+        fm.parse("---\nvalue: " + "[" * 5000 + "\n---\n")
+    deep = "[" * 5000
+    assert fm.parse_value(deep) == deep

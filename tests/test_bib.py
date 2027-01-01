@@ -37,6 +37,13 @@ def test_init_refuses_overwrite(tmp_path: Path) -> None:
     bib.init(path, overwrite=True)  # --force
 
 
+def test_entries_keeps_nested_braces_in_body() -> None:
+    text = "@article{nested,\n  title = {A {Nested} Title},\n  year = {2024},\n}\n"
+    found = bib.entries(text)
+    assert [key for key, _ in found] == ["nested"]
+    assert "{Nested}" in found[0][1]
+
+
 def test_check_accepts_valid_file(tmp_path: Path) -> None:
     path = tmp_path / "references.bib"
     path.write_text(VALID, encoding="utf-8")

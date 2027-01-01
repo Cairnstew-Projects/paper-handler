@@ -327,6 +327,13 @@ def test_bibliography_paths_fall_back_on_invalid_yaml(tmp_path: Path) -> None:
     assert documents.bibliography_paths(entry) == [tmp_path / "references.bib"]
 
 
+def test_bibliography_paths_fall_back_on_non_utf8_entry(tmp_path: Path) -> None:
+    entry = tmp_path / "index.qmd"
+    entry.write_bytes(b"---\ntitle: \xff\n---\n\nBody.\n")
+    (tmp_path / "references.bib").write_text("", encoding="utf-8")
+    assert documents.bibliography_paths(entry) == [tmp_path / "references.bib"]
+
+
 def test_word_components_exclude_references_and_appendices() -> None:
     text = (
         "---\ntitle: T\nabstract: Four words in here.\n---\n\n"

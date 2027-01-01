@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from paper_handler import documents, frontmatter
+from paper_handler import bib, documents, frontmatter
 from paper_handler.config import Config
 from paper_handler.project import Paper
 
@@ -23,7 +23,6 @@ _RAW_BLOCK = re.compile(
     r"^[ \t]{0,3}```\{=\w+\}[^\n]*\n.*?^[ \t]{0,3}```[ \t]*$", re.M | re.S
 )
 _SLUG = re.compile(r"[^a-z0-9]+")
-_BIB_ENTRY = re.compile(r"@\w+\s*\{\s*([^,\s{}]+)\s*,", re.M)
 _BIB_FIELD = re.compile(
     r"(\w+)\s*=\s*(?:\{([^{}]*)\}|\"([^\"]*)\"|([^,\n]+))", re.S
 )
@@ -86,18 +85,9 @@ def _toc(body: str) -> str:
 
 def _bib_entries(text: str) -> dict[str, dict[str, str]]:
     entries: dict[str, dict[str, str]] = {}
-    for match in _BIB_ENTRY.finditer(text):
-        key = match.group(1)
-        start = match.end()
-        depth = 1
-        pos = start
-        while pos < len(text) and depth:
-            if text[pos] == "{":
-                depth += 1
-            elif text[pos] == "}":
-                depth -= 1
-            pos += 1
-        body = text[start : pos - 1]
+    for key, body in bib.entries(text):
+        if not key:
+            continue
         fields: dict[str, str] = {}
         for field in _BIB_FIELD.finditer(body):
             name = field.group(1).lower()

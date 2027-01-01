@@ -477,6 +477,7 @@ def test_export_markdown_and_check_stale(runner: CliRunner, corpus: Path, make_p
     assert "## Table of Contents" in text
     assert "## Introduction" in text
     assert "## References" in text
+    assert "A (2024). *T*" in text
 
     current = runner.invoke(cli, ["export", "alpha", "--out", str(out), "--check"])
     assert current.exit_code == 0, output_of(current)

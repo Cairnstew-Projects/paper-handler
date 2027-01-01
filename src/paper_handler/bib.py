@@ -43,9 +43,28 @@ def init(path: Path, *, overwrite: bool = False) -> Path:
     return path
 
 
+def entries(text: str) -> list[tuple[str, str]]:
+    """Return ``(key, body)`` pairs for each entry in *text*."""
+    found: list[tuple[str, str]] = []
+    for match in _ENTRY.finditer(text):
+        start = match.end()
+        depth = 1
+        pos = start
+        while pos < len(text) and depth:
+            char = text[pos]
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+            pos += 1
+        found.append((match.group(1), text[start : pos - 1]))
+    return found
+
+
 def keys(path: Path) -> list[str]:
     """Every citation key in *path*, in order of appearance."""
-    return _ENTRY.findall(Path(path).read_text(encoding="utf-8"))
+    text = Path(path).read_text(encoding="utf-8")
+    return [key for key, _ in entries(text)]
 
 
 def check(path: Path, *, known: dict[str, Path] | None = None) -> list[str]:
@@ -76,7 +95,7 @@ def check(path: Path, *, known: dict[str, Path] | None = None) -> list[str]:
     if opens != closes:
         problems.append(f"{path}: unbalanced braces ({opens} '{{' vs {closes} '}}')")
 
-    found = _ENTRY.findall(text)
+    found = [key for key, _ in entries(text)]
     if not found:
         problems.append(f"{path}: no @type{{key, ...}} entries found")
 

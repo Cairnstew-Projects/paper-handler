@@ -79,6 +79,14 @@ def test_ping_and_notification() -> None:
     assert server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
 
 
+def test_non_object_params_are_rejected() -> None:
+    response = server.handle(
+        {"jsonrpc": "2.0", "id": 1, "method": "ping", "params": []}
+    )
+    assert response["error"]["code"] == -32602
+    assert "params must be an object" in response["error"]["message"]
+
+
 def test_paper_list(make_paper, corpus: Path) -> None:
     make_paper("alpha", title="Alpha Paper", status="submitted")
     data = payload(call("paper_list"))
@@ -166,6 +174,12 @@ def test_read_and_edit_sections(make_paper, corpus: Path) -> None:
     )
     assert clipped["truncated"] is True
 
+    rejected = call(
+        "paper_read_section", {"name": "alpha", "heading": "Method", "max_tokens": 0}
+    )
+    assert rejected["result"]["isError"] is True
+    assert "at least 1" in rejected["result"]["content"][0]["text"]
+
 
 def test_write_section_rejects_empty_content(make_paper, corpus: Path) -> None:
     make_paper("alpha")
@@ -218,6 +232,10 @@ def test_lint_reports_counts_and_truncates(make_paper, corpus: Path) -> None:
     assert "errors" in data and "warnings" in data
     assert len(data["issues"]) <= 1
     assert data["omitted"] >= 0
+
+    none = payload(call("paper_lint", {"name": "alpha", "max_issues": 0}))
+    assert none["issues"] == []
+    assert none["omitted"] == len(data["issues"]) + data["omitted"]
 
 
 def test_tools_use_front_matter_bibliography(make_paper, corpus: Path) -> None:
