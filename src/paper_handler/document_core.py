@@ -30,6 +30,27 @@ CITATION_RE = re.compile(r"(?<![\w@])@([A-Za-z][\w:./+-]*)")
 #: A fenced code block, including its fences.
 CODE_BLOCK_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,}).*?^[ \t]{0,3}\1[ \t]*$", re.M | re.S)
 
+#: Label prefixes Quarto/Pandoc reserve for cross-references (``@sec-method``,
+#: ``@fig-plot``).  These resolve to document elements, not bibliography keys.
+_CROSSREF_PREFIXES = (
+    "alg-",
+    "cnj-",
+    "cor-",
+    "def-",
+    "eq-",
+    "exm-",
+    "exr-",
+    "fig-",
+    "lem-",
+    "lst-",
+    "prp-",
+    "rem-",
+    "sec-",
+    "sol-",
+    "tbl-",
+    "thm-",
+)
+
 REQUIRED_SECTIONS = ("introduction", "conclusion")
 
 
@@ -358,10 +379,17 @@ def set_abstract(path: Path, abstract: str) -> dict[str, Any]:
 
 
 def citations(text: str) -> list[str]:
-    """Citation keys referenced by *text*, in first-appearance order."""
+    """Citation keys referenced by *text*, in first-appearance order.
+
+    Quarto/Pandoc cross-reference labels such as ``@sec-method`` and
+    ``@fig-plot`` are not bibliography citations and are skipped.
+    """
     seen: dict[str, None] = {}
     for match in CITATION_RE.finditer(strip_code(text)):
-        seen.setdefault(match.group(1).rstrip(".,;:"), None)
+        key = match.group(1).rstrip(".,;:")
+        if key.startswith(_CROSSREF_PREFIXES):
+            continue
+        seen.setdefault(key, None)
     return list(seen)
 
 

@@ -139,7 +139,9 @@ their MCP equivalents resolve the front-matter `bibliography` value (one path
 or a list) against that directory too, falling back to `references.bib` and
 `research/references.bib` when no bibliography is declared. The same lookup
 feeds the citation checks in `paper_context` and write receipts; declared
-paths that do not exist are reported by `bib check`.
+paths that do not exist are reported by `bib check`. Quarto cross-reference
+labels (`@sec-method`, `@fig-plot`, `@tbl-results`, `@eq-loss` and the other
+reserved `@type-` prefixes) are not treated as citations.
 
 Rendering is **Quarto-only**. Typst bootstrap or wrapper files in the paper
 directory (`wrapper.typ`, `body.typ`) are not consulted, even though they look
