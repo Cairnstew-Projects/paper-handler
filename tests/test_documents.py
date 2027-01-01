@@ -167,8 +167,8 @@ def test_citations_ignore_code_and_email() -> None:
 
 def test_citations_ignore_quarto_cross_references() -> None:
     text = (
-        "See @sec-method, @fig-plot, @tbl-results and @eq-loss; "
-        "cite [@a2024] and @b2025."
+        "See @sec-method, @fig-plot, @tbl-results, @eq-loss, "
+        "@tip-example and @Fig-plot; cite [@a2024] and @b2025."
     )
     assert documents.citations(text) == ["a2024", "b2025"]
 
@@ -188,7 +188,7 @@ title: T
 
 # Introduction
 
-See @sec-method and @fig-plot, and cite @doe2024.
+See @sec-method, @fig-plot, @tip-example and @Fig-plot, and cite @doe2024.
 
 # Method
 

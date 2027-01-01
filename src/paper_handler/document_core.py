@@ -34,6 +34,7 @@ CODE_BLOCK_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,}).*?^[ \t]{0,3}\1[ \t]*$", r
 #: ``@fig-plot``).  These resolve to document elements, not bibliography keys.
 _CROSSREF_PREFIXES = (
     "alg-",
+    "cau-",
     "cnj-",
     "cor-",
     "def-",
@@ -41,14 +42,18 @@ _CROSSREF_PREFIXES = (
     "exm-",
     "exr-",
     "fig-",
+    "imp-",
     "lem-",
     "lst-",
+    "nte-",
     "prp-",
     "rem-",
     "sec-",
     "sol-",
     "tbl-",
     "thm-",
+    "tip-",
+    "wrn-",
 )
 
 REQUIRED_SECTIONS = ("introduction", "conclusion")
@@ -387,7 +392,7 @@ def citations(text: str) -> list[str]:
     seen: dict[str, None] = {}
     for match in CITATION_RE.finditer(strip_code(text)):
         key = match.group(1).rstrip(".,;:")
-        if key.startswith(_CROSSREF_PREFIXES):
+        if (key[:1].lower() + key[1:]).startswith(_CROSSREF_PREFIXES):
             continue
         seen.setdefault(key, None)
     return list(seen)
