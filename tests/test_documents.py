@@ -165,6 +165,46 @@ def test_citations_ignore_code_and_email() -> None:
     assert documents.citations(text) == ["a2024", "b2025", "c2024", "d2024"]
 
 
+def test_citations_ignore_quarto_cross_references() -> None:
+    text = (
+        "See @sec-method, @fig-plot, @tbl-results, @eq-loss, "
+        "@tip-example, @Fig-plot and @FIG-plot; cite [@a2024] and @b2025."
+    )
+    assert documents.citations(text) == ["a2024", "b2025"]
+
+
+def test_lint_does_not_flag_cross_references_as_undefined_citations(
+    tmp_path: Path,
+) -> None:
+    bib = tmp_path / "references.bib"
+    bib.write_text(
+        "@article{doe2024,\n  author = {Doe, Jane},\n  title = {T},\n  year = {2024},\n}\n",
+        encoding="utf-8",
+    )
+    text = """\
+---
+title: T
+---
+
+# Introduction
+
+See @sec-method, @fig-plot, @tip-example, @Fig-plot and @FIG-plot, and cite @doe2024.
+
+# Method
+
+Method body.
+
+# Conclusion
+
+Done.
+"""
+    report = documents.lint(text, bib)
+    assert not [
+        issue for issue in report["issues"] if issue["code"] == "undefined-citation"
+    ]
+    assert report["ok"] is True
+
+
 def test_readability_is_stable_on_prose() -> None:
     report = documents.readability(
         "# H\n\nThis is a short sentence. This is another short sentence."
