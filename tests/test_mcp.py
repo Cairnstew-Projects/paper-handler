@@ -293,6 +293,34 @@ def test_bib_check_flags_duplicate_keys_across_bibliographies(
     assert checked["ok"] is False
     assert len(checked["files"]) == 2
     assert any("duplicate citation key 'a2024'" in problem for problem in checked["problems"])
+    assert all(
+        not problem.startswith("papers/alpha/research/references.bib: /")
+        for problem in checked["problems"]
+    )
+    assert all(
+        not problem.startswith("/")
+        for item in checked["files"]
+        for problem in item["problems"]
+    )
+
+
+def test_bib_check_diagnostics_are_relative_and_prefixed_once(
+    make_paper, corpus: Path
+) -> None:
+    directory = make_paper("alpha")
+    (directory / "references.bib").write_text(
+        "@article{a,\n  title = {Unclosed,\n}\n", encoding="utf-8"
+    )
+
+    checked = payload(call("paper_bib_check", {"name": "alpha"}))
+
+    assert checked["ok"] is False
+    assert checked["files"][0]["problems"] == [
+        "unbalanced braces (2 '{' vs 1 '}')"
+    ]
+    assert checked["problems"] == [
+        "papers/alpha/references.bib: unbalanced braces (2 '{' vs 1 '}')"
+    ]
 
 
 def test_render_without_quarto_is_a_tool_error(make_paper, corpus: Path, no_tools: Path) -> None:
