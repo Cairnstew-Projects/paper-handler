@@ -69,7 +69,13 @@ def paper_bib_check(args: dict[str, Any]) -> dict[str, Any]:
             )
             problems.append(f"{rel(target, current)}: no such file")
             continue
-        found = bib_mod.check(target, known=known)
+        current_file = rel(target, current)
+        found = [
+            problem.removeprefix(f"{current_file}: ")
+            for problem in bib_mod.check(
+                target, known=known, display=lambda path: rel(path, current)
+            )
+        ]
         count = len(bib_mod.keys(target))
         entries += count
         files.append(

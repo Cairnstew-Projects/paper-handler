@@ -8,6 +8,7 @@ trying to model the format.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 #: `@type{key,` — the only shape we need to recognise to find keys.
@@ -68,24 +69,31 @@ def keys(path: Path) -> list[str]:
     return [key for key, _ in entries(text)]
 
 
-def check(path: Path, *, known: dict[str, Path] | None = None) -> list[str]:
+def check(
+    path: Path,
+    *,
+    known: dict[str, Path] | None = None,
+    display: Callable[[Path], str] = str,
+) -> list[str]:
     """Return a list of problems; an empty list means the file looks usable.
 
     Pass a shared ``known`` mapping to also flag citation keys that another
-    bibliography in the same paper already defines.
+    bibliography in the same paper already defines.  *display* renders paths
+    in diagnostics (defaults to ``str``).
     """
     path = Path(path)
+    label = display(path)
     if not path.is_file():
-        return [f"{path}: no such file"]
+        return [f"{label}: no such file"]
 
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        return [f"{path}: not readable as text ({exc})"]
+        return [f"{label}: not readable as text ({exc})"]
 
     problems: list[str] = []
     if not text.strip():
-        return [f"{path}: file is empty"]
+        return [f"{label}: file is empty"]
 
     # Brace balance is checked outside comments and strings; a naive count is
     # enough here because BibTeX itself is brace-counting too.
@@ -94,21 +102,21 @@ def check(path: Path, *, known: dict[str, Path] | None = None) -> list[str]:
     )
     opens, closes = stripped.count("{"), stripped.count("}")
     if opens != closes:
-        problems.append(f"{path}: unbalanced braces ({opens} '{{' vs {closes} '}}')")
+        problems.append(f"{label}: unbalanced braces ({opens} '{{' vs {closes} '}}')")
 
     found = [key for key, _ in entries(text)]
     if not found:
-        problems.append(f"{path}: no @type{{key, ...}} entries found")
+        problems.append(f"{label}: no @type{{key, ...}} entries found")
 
     seen: dict[str, int] = {}
     for key in found:
         if not key:
-            problems.append(f"{path}: an entry has an empty citation key")
+            problems.append(f"{label}: an entry has an empty citation key")
             continue
         seen[key] = seen.get(key, 0) + 1
     for key, count in sorted(seen.items()):
         if count > 1:
-            problems.append(f"{path}: duplicate citation key {key!r} ({count} times)")
+            problems.append(f"{label}: duplicate citation key {key!r} ({count} times)")
 
     if known is not None:
         for key in sorted(seen):
@@ -117,7 +125,7 @@ def check(path: Path, *, known: dict[str, Path] | None = None) -> list[str]:
                 known[key] = path
             elif previous != path:
                 problems.append(
-                    f"{path}: duplicate citation key {key!r} (also in {previous})"
+                    f"{label}: duplicate citation key {key!r} (also in {display(previous)})"
                 )
 
     return problems
