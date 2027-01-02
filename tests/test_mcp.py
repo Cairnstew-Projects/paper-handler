@@ -302,6 +302,12 @@ def test_bib_check_flags_duplicate_keys_across_bibliographies(
         for item in checked["files"]
         for problem in item["problems"]
     )
+    assert all(
+        str(corpus) not in problem
+        for item in checked["files"]
+        for problem in item["problems"]
+    )
+    assert all(str(corpus) not in problem for problem in checked["problems"])
 
 
 def test_bib_check_diagnostics_are_relative_and_prefixed_once(
